@@ -60,8 +60,15 @@ class AppConfig {
   // agar audience ID token cocok saat `signInWithIdToken`.
   static const String googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
-    defaultValue: '833340557052-v7phvnlh4krdfejua06q05s997coohk9.apps.googleusercontent.com',
   );
+
+  // ── Legal ─────────────────────────────────────────────────────────
+  // Sumber tunggal untuk dokumen hukum. URL yang sama dipakai di listing
+  // Play Store, jadi teks di aplikasi tidak pernah berbeda dari versi web.
+  static const String privacyPolicyUrl =
+      'https://acumalaka-ngod.github.io/-EventKuy-app/privacy-policy.html';
+  static const String deleteAccountUrl = 'https://forms.gle/hitMxdntgsJmBiAeA';
+  static const String supportEmail = 'eventkuy.support@gmail.com';
 
   // Pembayaran Midtrans masih disimulasikan lewat RPC checkout.
   static const bool midtransIsProduction = false;
