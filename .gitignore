@@ -35,6 +35,21 @@ windows/flutter/generated_plugins.cmake
 
 # Misc
 *.png
+# Pengecualian: aset ikon aplikasi & Play Store harus ikut ter-commit.
+!android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+!android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+!android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+!android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+!android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+!android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png
+!android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png
+!android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png
+!android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png
+!android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
+!store/*.png
+
+# Berkas rilis untuk audit/upload (ukuran besar, jangan di-commit)
+release/
 .DS_Store
 Thumbs.db
 # Metadata lokal Supabase CLI (project ref, dsb).
@@ -49,3 +64,7 @@ supabase/.temp/
 *.docx
 *.doc
 *.pdf
+
+# Arsip/scratch lokal
+*.bak
+/rest.json
