@@ -11,7 +11,9 @@ import '../../providers/ticket_provider.dart';
 import '../auth/login_screen.dart';
 import 'edit_profile_screen.dart';
 import 'help_center_screen.dart';
+import 'privacy_policy_screen.dart';
 import 'settings_screen.dart';
+import 'terms_screen.dart';
 import 'transaction_history_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -321,6 +323,20 @@ class ProfileScreen extends StatelessWidget {
                           title: 'Pusat Bantuan & FAQ',
                           onTap: () =>
                               _openScreen(context, const HelpCenterScreen()),
+                        ),
+                        _MenuItem(
+                          icon: Icons.privacy_tip_outlined,
+                          title: 'Kebijakan Privasi',
+                          onTap: () => _openScreen(
+                            context,
+                            const PrivacyPolicyScreen(),
+                          ),
+                        ),
+                        _MenuItem(
+                          icon: Icons.description_outlined,
+                          title: 'Syarat & Ketentuan',
+                          onTap: () =>
+                              _openScreen(context, const TermsScreen()),
                         ),
                       ],
                     ),
