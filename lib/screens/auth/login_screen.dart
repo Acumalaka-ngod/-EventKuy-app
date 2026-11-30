@@ -116,9 +116,19 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // Dialog Google ditutup pengguna: tidak ada sesi baru.
+    // Dialog Google ditutup pengguna atau alur berhenti tanpa sesi. Beri
+    // kabar singkat supaya tombol tidak terlihat "tidak melakukan apa-apa".
     if (!auth.isLoggedIn) {
       setState(() => _isGoogleLoading = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Masuk dengan Google tidak selesai. Coba lagi, atau gunakan email dan password.',
+            ),
+          ),
+        );
       return;
     }
 

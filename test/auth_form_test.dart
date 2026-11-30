@@ -28,6 +28,13 @@ class _FailingAuth extends AuthProvider {
   }
 }
 
+/// Meniru plugin Google yang berhenti tanpa sesi (mis. dialog ditutup atau
+/// konfigurasi OAuth ditolak). Layar tidak boleh diam saja.
+class _CanceledGoogleAuth extends AuthProvider {
+  @override
+  Future<String?> signInWithGoogle() async => null;
+}
+
 Widget _app({required Widget child, AuthProvider? auth}) {
   final api = MockApiService();
   return MultiProvider(
@@ -110,6 +117,25 @@ void main() {
       expect(find.byType(FormErrorBanner), findsOneWidget);
       expect(find.text('Email atau password salah.'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('Google yang berhenti tanpa sesi memberi pesan, bukan diam', (
+      tester,
+    ) async {
+      await _pumpLogin(tester, auth: _CanceledGoogleAuth());
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Google'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(
+        find.text(
+          'Masuk dengan Google tidak selesai. Coba lagi, atau gunakan email dan password.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(FormErrorBanner), findsNothing);
     });
 
     testWidgets('checkbox, link, autofill, dan toggle password sesuai', (

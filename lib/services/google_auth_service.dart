@@ -73,10 +73,17 @@ class GoogleAuthService {
       }
       return GoogleAuthResult.success(idToken);
     } on GoogleSignInException catch (error) {
+      // `canceled` dipakai Google untuk dua hal berbeda: pengguna menutup
+      // dialog, atau konfigurasi OAuth ditolak (mis. SHA-1 sertifikat belum
+      // terdaftar). Detailnya selalu dicatat agar kegagalan konfigurasi tidak
+      // lagi hilang tanpa jejak di logcat.
+      debugPrint(
+        'Google Sign-In tidak menghasilkan sesi: ${error.code} — '
+        '${error.description} (details: ${error.details})',
+      );
       if (error.code == GoogleSignInExceptionCode.canceled) {
         return const GoogleAuthResult.canceled();
       }
-      debugPrint('Google Sign-In gagal: ${error.code} — ${error.description}');
       return const GoogleAuthResult.failure(
         'Gagal masuk dengan Google. Coba lagi.',
       );
