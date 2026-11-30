@@ -168,13 +168,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _socialComingSoon(String provider) {
-    _showMessage(
-      'Masuk dengan $provider belum tersedia. Gunakan email & password.',
-      AppTheme.secondary,
-    );
-  }
-
   void _showMessage(String message, Color color) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message), backgroundColor: color));
@@ -324,40 +317,24 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
             ),
             const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _isGoogleLoading ? null : _handleGoogleLogin,
-                    icon: _isGoogleLoading
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(
-                            Icons.g_mobiledata_rounded,
-                            size: 26,
-                            color: Color(0xFFEA4335),
-                          ),
-                    label: Text(_isGoogleLoading ? 'Memuat...' : 'Google'),
-                    style: _socialStyle(),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _socialComingSoon('Apple'),
-                    icon: const Icon(
-                      Icons.apple_rounded,
-                      size: 22,
-                      color: AppTheme.textDark,
-                    ),
-                    label: const Text('Apple'),
-                    style: _socialStyle(),
-                  ),
-                ),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _isGoogleLoading ? null : _handleGoogleLogin,
+                icon: _isGoogleLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(
+                        Icons.g_mobiledata_rounded,
+                        size: 26,
+                        color: Color(0xFFEA4335),
+                      ),
+                label: Text(_isGoogleLoading ? 'Memuat...' : 'Google'),
+                style: _socialStyle(),
+              ),
             ),
             const SizedBox(height: 30),
             Center(

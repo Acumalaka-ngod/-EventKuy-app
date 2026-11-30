@@ -56,6 +56,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       currentError = 'Masukkan password saat ini.';
     } else if (next.length < 8) {
       newError = 'Password baru minimal 8 karakter.';
+    } else if (!RegExp(r'[A-Z]').hasMatch(next)) {
+      newError = 'Password baru harus mengandung huruf besar.';
+    } else if (!RegExp(r'[a-z]').hasMatch(next)) {
+      newError = 'Password baru harus mengandung huruf kecil.';
+    } else if (!RegExp(r'[0-9]').hasMatch(next)) {
+      newError = 'Password baru harus mengandung angka.';
+    } else if (!RegExp(r'[!@#$%^&*(),.?":{}|<>]').hasMatch(next)) {
+      newError = 'Password baru harus mengandung karakter spesial.';
     } else if (next != confirm) {
       confirmError = 'Konfirmasi password tidak cocok.';
     } else if (next == current) {

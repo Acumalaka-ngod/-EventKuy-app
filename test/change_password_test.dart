@@ -61,7 +61,7 @@ void main() {
     final auth = _FakeAuthProvider();
     await tester.pumpWidget(_app(auth));
 
-    await _fill(tester, next: 'passwordbaru', confirm: 'passwordbaru');
+    await _fill(tester, next: 'PasswordBaru1!', confirm: 'PasswordBaru1!');
     await _submit(tester);
 
     expect(find.text('Masukkan password saat ini.'), findsOneWidget);
@@ -91,8 +91,8 @@ void main() {
     await _fill(
       tester,
       current: 'lamasekali',
-      next: 'passwordbaru',
-      confirm: 'passwordlain',
+      next: 'PasswordBaru1!',
+      confirm: 'PasswordLain1!',
     );
     await _submit(tester);
 
@@ -106,9 +106,9 @@ void main() {
 
     await _fill(
       tester,
-      current: 'passwordlama',
-      next: 'passwordlama',
-      confirm: 'passwordlama',
+      current: 'PasswordLama1!',
+      next: 'PasswordLama1!',
+      confirm: 'PasswordLama1!',
     );
     await _submit(tester);
 
@@ -151,7 +151,7 @@ void main() {
     final auth = _FakeAuthProvider();
     await tester.pumpWidget(_app(auth));
 
-    await _fill(tester, next: 'passwordbaru', confirm: 'passwordbaru');
+    await _fill(tester, next: 'PasswordBaru1!', confirm: 'PasswordBaru1!');
     await _submit(tester);
 
     final current = tester.widget<TextField>(
@@ -172,8 +172,8 @@ void main() {
     await _fill(
       tester,
       current: 'lamasekali',
-      next: 'passwordbaru',
-      confirm: 'passwordlain',
+      next: 'PasswordBaru1!',
+      confirm: 'PasswordLain1!',
     );
     await _submit(tester);
 
@@ -193,8 +193,8 @@ void main() {
     await _fill(
       tester,
       current: 'salah',
-      next: 'passwordbaru',
-      confirm: 'passwordbaru',
+      next: 'PasswordBaru1!',
+      confirm: 'PasswordBaru1!',
     );
     await _submit(tester);
     await tester.pump();
@@ -216,16 +216,16 @@ void main() {
 
     await _fill(
       tester,
-      current: 'passwordlama',
-      next: 'passwordbaru',
-      confirm: 'passwordbaru',
+      current: 'PasswordLama1!',
+      next: 'PasswordBaru1!',
+      confirm: 'PasswordBaru1!',
     );
     await _submit(tester);
     await tester.pumpAndSettle();
 
     expect(auth.calls, 1);
-    expect(auth.currentPassword, 'passwordlama');
-    expect(auth.newPassword, 'passwordbaru');
+    expect(auth.currentPassword, 'PasswordLama1!');
+    expect(auth.newPassword, 'PasswordBaru1!');
     expect(find.text('Password berhasil diubah.'), findsOneWidget);
 
     for (final key in const [
@@ -247,8 +247,8 @@ void main() {
       await _fill(
         tester,
         current: 'salah',
-        next: 'passwordbaru',
-        confirm: 'passwordbaru',
+        next: 'PasswordBaru1!',
+        confirm: 'PasswordBaru1!',
       );
       await _submit(tester);
 

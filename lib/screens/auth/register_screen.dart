@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,6 +10,8 @@ import '../../services/push_messaging_service.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/form_error_banner.dart';
 import '../main_navigation.dart';
+import '../profile/privacy_policy_screen.dart';
+import '../profile/terms_screen.dart';
 import 'auth_layout.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -33,7 +36,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isLoading = false;
   String? _serverError;
 
+  // TapGestureRecognizer harus dibuat sekali dan di-dispose, bukan di build().
+  late final TapGestureRecognizer _termsRecognizer;
+  late final TapGestureRecognizer _privacyRecognizer;
+
   static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  @override
+  void initState() {
+    super.initState();
+    _termsRecognizer = TapGestureRecognizer()..onTap = _openTerms;
+    _privacyRecognizer = TapGestureRecognizer()..onTap = _openPrivacyPolicy;
+  }
+
+  void _openTerms() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const TermsScreen()),
+    );
+  }
+
+  void _openPrivacyPolicy() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+    );
+  }
 
   @override
   void dispose() {
@@ -45,6 +73,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailFocus.dispose();
     _passwordFocus.dispose();
     _confirmFocus.dispose();
+    _termsRecognizer.dispose();
+    _privacyRecognizer.dispose();
     super.dispose();
   }
 
@@ -66,6 +96,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final password = value ?? '';
     if (password.isEmpty) return 'Password wajib diisi.';
     if (password.length < 8) return 'Password minimal 8 karakter.';
+    if (!RegExp(r'[A-Z]').hasMatch(password)) {
+      return 'Password harus mengandung huruf besar.';
+    }
+    if (!RegExp(r'[a-z]').hasMatch(password)) {
+      return 'Password harus mengandung huruf kecil.';
+    }
+    if (!RegExp(r'[0-9]').hasMatch(password)) {
+      return 'Password harus mengandung angka.';
+    }
+    if (!RegExp(r'[!@#$%^&*(),.?":{}|<>]').hasMatch(password)) {
+      return 'Password harus mengandung karakter spesial.';
+    }
     return null;
   }
 
@@ -286,15 +328,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                         const SizedBox(width: 2),
-                        const Expanded(
+                        Expanded(
                           child: Padding(
-                            padding: EdgeInsets.only(top: 14),
-                            child: Text(
-                              'Saya setuju Syarat & Ketentuan serta Kebijakan Privasi EventKuy.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppTheme.textMuted,
-                                height: 1.5,
+                            padding: const EdgeInsets.only(top: 14),
+                            child: Text.rich(
+                              TextSpan(
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.textMuted,
+                                  height: 1.5,
+                                ),
+                                children: [
+                                  const TextSpan(text: 'Saya setuju '),
+                                  TextSpan(
+                                    text: 'Syarat & Ketentuan',
+                                    recognizer: _termsRecognizer,
+                                    style: const TextStyle(
+                                      color: AppTheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                  ),
+                                  const TextSpan(text: ' serta '),
+                                  TextSpan(
+                                    text: 'Kebijakan Privasi',
+                                    recognizer: _privacyRecognizer,
+                                    style: const TextStyle(
+                                      color: AppTheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                  ),
+                                  const TextSpan(text: ' EventKuy.'),
+                                ],
                               ),
                             ),
                           ),

@@ -69,8 +69,8 @@ Future<void> _fillLogin(WidgetTester tester) async {
 Future<void> _fillRegister(WidgetTester tester) async {
   await tester.enterText(find.byType(TextFormField).at(0), 'Siti Rahma');
   await tester.enterText(find.byType(TextFormField).at(1), 'siti@example.com');
-  await tester.enterText(find.byType(TextFormField).at(2), 'password123');
-  await tester.enterText(find.byType(TextFormField).at(3), 'password123');
+  await tester.enterText(find.byType(TextFormField).at(2), 'Password123!');
+  await tester.enterText(find.byType(TextFormField).at(3), 'Password123!');
   await tester.pump();
 }
 

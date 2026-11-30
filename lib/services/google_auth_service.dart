@@ -47,6 +47,21 @@ class GoogleAuthService {
       );
     }
 
+    // `String.fromEnvironment` bernilai kosong bila build tidak menyertakan
+    // `--dart-define-from-file`. Plugin Android lalu melaporkan
+    // "serverClientId must be provided" yang sulit dipahami pengguna, jadi
+    // kegagalan konfigurasi dideteksi lebih awal.
+    if (AppConfig.googleWebClientId.isEmpty) {
+      debugPrint(
+        'Google Sign-In: GOOGLE_WEB_CLIENT_ID kosong. Build ulang dengan '
+        '--dart-define-from-file=supabase.local.json; jalankan '
+        '`flutter clean` bila nilai define baru diubah.',
+      );
+      return const GoogleAuthResult.failure(
+        'Masuk dengan Google belum dikonfigurasi pada build ini.',
+      );
+    }
+
     try {
       await _ensureInitialized();
       final account = await GoogleSignIn.instance.authenticate();
