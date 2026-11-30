@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/attempt_limiter.dart';
 import '../core/config.dart';
 import '../core/errors.dart';
 import '../models/user.dart';
@@ -14,6 +15,29 @@ class AuthProvider extends ChangeNotifier {
   AppUser? _user;
   AppUser? get user => _user;
   bool get isLoggedIn => _user != null;
+
+  /// Batas percobaan login per email. Kunci `*` dipakai untuk membatasi
+  /// seluruh perangkat agar satu HP tidak bisa mencoba banyak akun sekaligus.
+  static const String _deviceKey = '*';
+
+  final AttemptLimiter _loginLimiter = AttemptLimiter(
+    maxAttempts: 5,
+    window: const Duration(minutes: 15),
+    lockout: const Duration(minutes: 1),
+  );
+  final AttemptLimiter _registerLimiter = AttemptLimiter(
+    maxAttempts: 3,
+    window: const Duration(minutes: 15),
+    lockout: const Duration(minutes: 2),
+  );
+
+  /// Reset password memakai batas 1 permintaan per menit agar email
+  /// pengguna tidak dibanjiri tautan.
+  final AttemptLimiter _resetLimiter = AttemptLimiter(
+    maxAttempts: 1,
+    window: const Duration(minutes: 15),
+    lockout: const Duration(seconds: 60),
+  );
 
   SupabaseClient get _client {
     if (!AppConfig.hasSupabaseConfig) {
@@ -86,12 +110,25 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  String _emailKey(String email) => email.trim().toLowerCase();
+
+  String _tooManyAttempts(Duration wait) {
+    final seconds = wait.inSeconds < 1 ? 1 : wait.inSeconds;
+    return 'Terlalu banyak percobaan. Coba lagi dalam $seconds detik.';
+  }
+
   Future<String?> login(String email, String password) async {
+    final key = _emailKey(email);
+    final wait = _loginLimiter.retryAfter(key) ??
+        _loginLimiter.retryAfter(_deviceKey);
+    if (wait != null) return _tooManyAttempts(wait);
+
     try {
       final response = await _client.auth.signInWithPassword(
         email: email,
         password: password,
       );
+      _loginLimiter.reset(key);
       final user = response.user;
       if (user != null) {
         _user = await _toAppUser(user);
@@ -99,6 +136,12 @@ class AuthProvider extends ChangeNotifier {
       }
       return null;
     } catch (error) {
+      // Hanya kredensial salah yang dihitung. Gangguan jaringan atau email
+      // belum dikonfirmasi bukan percobaan brute force.
+      if (error is AuthException && error.code == 'invalid_credentials') {
+        _loginLimiter.recordFailure(key);
+        _loginLimiter.recordFailure(_deviceKey);
+      }
       return friendlyError(error);
     }
   }
@@ -126,12 +169,17 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<String?> register(String name, String email, String password) async {
+    final key = _emailKey(email);
+    final wait = _registerLimiter.retryAfter(key);
+    if (wait != null) return _tooManyAttempts(wait);
+
     try {
       final response = await _client.auth.signUp(
         email: email,
         password: password,
         data: {'name': name},
       );
+      _registerLimiter.reset(key);
       final user = response.user;
       if (response.session != null && user != null) {
         _user = await _toAppUser(user);
@@ -139,6 +187,7 @@ class AuthProvider extends ChangeNotifier {
       }
       return null;
     } catch (error) {
+      if (error is AuthException) _registerLimiter.recordFailure(key);
       return friendlyError(error);
     }
   }
@@ -218,11 +267,22 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<String?> resetPassword(String email) async {
-    if (email.trim().isEmpty) {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty) {
       return 'Masukkan email terlebih dahulu.';
     }
+
+    final key = _emailKey(trimmed);
+    final wait = _resetLimiter.retryAfter(key);
+    if (wait != null) {
+      final seconds = wait.inSeconds < 1 ? 1 : wait.inSeconds;
+      return 'Tautan reset sudah diminta. Tunggu $seconds detik sebelum mencoba lagi.';
+    }
+
     try {
-      await _client.auth.resetPasswordForEmail(email.trim());
+      await _client.auth.resetPasswordForEmail(trimmed);
+      // Catat pengiriman berhasil supaya tombol tidak bisa ditekan berulang.
+      _resetLimiter.recordFailure(key);
       return null;
     } catch (error) {
       return friendlyError(error);
