@@ -1,0 +1,18 @@
+EventKuy membantu kamu menemukan event menarik di sekitarmu dan mengelola semua tiket dalam satu tempat.
+
+TEMUKAN EVENT
+Jelajahi konser, seminar, workshop, dan festival dari berbagai kota. Cari event berdasarkan nama, kategori, atau lokasi. Simpan event yang kamu minati ke daftar favorit supaya mudah ditemukan kembali.
+
+BELI TIKET
+Pilih jumlah tiket, isi data pemesan, dan periksa ringkasan pesanan sebelum melanjutkan. Kode voucher dapat dimasukkan saat checkout. Setiap kode voucher hanya dapat digunakan satu kali secara global, jadi gunakan sebelum orang lain menggunakannya.
+
+E-TICKET DAN CHECK-IN
+Tiket kamu tersimpan di menu Tiket dalam bentuk kode QR. Tunjukkan QR tersebut ke petugas saat masuk acara. Status tiket dan riwayat transaksi dapat dilihat kapan saja.
+
+AKUN DAN NOTIFIKASI
+Masuk dengan email dan kata sandi atau dengan akun Google. Kelola profil, daftar favorit, dan notifikasi terkait event yang kamu ikuti.
+
+PEMBAYARAN
+Saat ini seluruh pembayaran di EventKuy berjalan dalam mode simulasi. Tidak ada uang sungguhan yang ditagihkan atau dikirim, dan aplikasi tidak mengumpulkan nomor kartu maupun rekening bank. Alur pembayaran ditampilkan untuk keperluan simulasi dan pengujian.
+
+EventKuy ditujukan untuk pengguna berusia 17 tahun ke atas. Untuk pertanyaan atau permintaan penghapusan akun, hubungi eventkuy.support@gmail.com.
