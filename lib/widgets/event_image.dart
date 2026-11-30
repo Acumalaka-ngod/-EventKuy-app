@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../services/mock_api_service.dart';
 
 /// Gambar event yang tahan dua mode:
 /// - kalau [imageUrl] diawali "assets/" -> coba Image.asset,
@@ -64,7 +63,7 @@ class EventImage extends StatelessWidget {
 
   Widget _fallback() {
     return CachedNetworkImage(
-      imageUrl: MockApiService.fallbackUrl(eventId),
+      imageUrl: _fallbackUrl(eventId),
       height: height,
       width: width,
       fit: fit,
@@ -82,4 +81,8 @@ class EventImage extends StatelessWidget {
       ),
     );
   }
+
+  /// URL fallback gambar event saat aset lokal belum tersedia.
+  static String _fallbackUrl(String seed) =>
+      'https://picsum.photos/seed/eventkuy$seed/600/400';
 }
