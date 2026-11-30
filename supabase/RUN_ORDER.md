@@ -1,0 +1,73 @@
+# Urutan menjalankan migrasi Supabase
+
+Semua file di folder ini **idempotent** (aman dijalankan berulang), kecuali
+yang ditandai DEPRECATED. Jalankan lewat **Supabase Dashboard → SQL Editor**
+(satu file per Run), bukan lewat aplikasi.
+
+## Urutan yang benar
+
+| # | File | Wajib? | Isi singkat |
+|---|------|--------|-------------|
+| 1 | `schema.sql` | ya | Fondasi: tabel, trigger profil, RLS awal, RPC dasar |
+| 2 | `p2_event_content.sql` | ya | Tabel `organizers`, rating event, kolom konten |
+| 3 | `p2_notifications.sql` | ya | Tabel `notifications` + `device_tokens` |
+| 4 | `p2_checkout_buyer.sql` | ya | Kolom data pembeli di `transactions` |
+| 5 | `qty_voucher_stock.sql` | ya | Beli banyak tiket, stok, `voucher_redemptions` |
+| 6 | `notification_generation.sql` | ya | Notifikasi otomatis dari transaksi & check-in |
+| 7 | `push_webhook.sql` | opsional | Trigger webhook ke Edge Function `send-push` (butuh function sudah di-deploy) |
+| 8 | `avatars.sql` | ya | Bucket `avatars` untuk foto profil |
+| 9 | `realtime_tickets.sql` | ya | Aktifkan Realtime untuk tabel `tickets` |
+| 10 | `seed.sql` | ya (demo) | Voucher `EVENTKUY`/`DISKON10` + 7 event demo |
+| 11 | `security_hardening.sql` | **ya, terakhir** | Mode pembayaran, RLS ketat, voucher single-use global, `delete_account`, `confirm_payment`, `fail_payment`, `claim_device_token`, storage policy |
+
+## Jangan dijalankan (sudah digantikan `security_hardening.sql`)
+
+- `storage.sql` — sengaja kosong; policy final ada di bagian 14 hardening.
+- `account_deletion.sql` — sengaja kosong; versi final ada di bagian 13.
+- `voucher_single_use.sql` — sengaja kosong; versi final ada di bagian 8.
+- `organizer_events.sql` — grant-nya diulang di `security_hardening.sql`.
+  Boleh dijalankan, tapi tidak perlu.
+
+## Setelah semua dijalankan
+
+Jalankan dari root project (butuh PowerShell 7 / `pwsh`):
+
+```powershell
+pwsh -File tool/verify-supabase.ps1
+pwsh -File tool/verify-organizer.ps1
+pwsh -File tool/verify-e2e.ps1
+```
+
+Cek cepat di SQL Editor:
+
+```sql
+-- Harus ada dan bernilai 'simulation' (atau 'live' kalau sudah integrasi).
+select key, value from public.app_settings;
+
+-- Harus mengembalikan fungsi-fungsi ini.
+select proname
+from pg_proc
+join pg_namespace n on n.oid = pg_proc.pronamespace
+where n.nspname = 'public'
+  and proname in ('is_admin', 'claim_device_token', 'confirm_payment',
+                  'fail_payment', 'delete_account', 'checkout')
+order by proname;
+
+-- Voucher demo harus ada, kuota 1 (single-use global).
+select code, discount, quota, active_from, active_to from public.vouchers;
+```
+
+## Rate limit
+
+Rate limit login/register/reset password **wajib** diatur di
+**Dashboard → Authentication → Rate Limits** (server-side). Aplikasi juga
+punya pembatas lokal (`lib/core/attempt_limiter.dart`) untuk mencegah
+tombol ditekan berulang, tetapi itu bukan pengganti rate limit server.
+
+Saran nilai awal:
+
+| Pengaturan | Nilai |
+|---|---|
+| Sign in / sign up | 30 per jam per IP |
+| Token refresh | 150 per jam per IP |
+| Email (reset password / verifikasi) | 30 per jam |
