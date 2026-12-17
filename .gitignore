@@ -6,6 +6,7 @@
 build/
 *.local.json
 supabase.local.json
+supabase.release.json
 *.iml
 .idea/
 *.log
