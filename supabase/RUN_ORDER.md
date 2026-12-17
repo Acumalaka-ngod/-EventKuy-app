@@ -18,7 +18,21 @@ yang ditandai DEPRECATED. Jalankan lewat **Supabase Dashboard → SQL Editor**
 | 8 | `avatars.sql` | ya | Bucket `avatars` untuk foto profil |
 | 9 | `realtime_tickets.sql` | ya | Aktifkan Realtime untuk tabel `tickets` |
 | 10 | `seed.sql` | ya (demo) | Voucher `EVENTKUY`/`DISKON10` + 7 event demo |
-| 11 | `security_hardening.sql` | **ya, terakhir** | Mode pembayaran, RLS ketat, voucher single-use global, `delete_account`, `confirm_payment`, `fail_payment`, `claim_device_token`, storage policy |
+| 11 | `security_hardening.sql` | **ya** | Mode pembayaran, RLS ketat, voucher single-use global, `delete_account`, `confirm_payment`, `fail_payment`, `claim_device_token`, storage policy |
+| 12 | `organizer_reporting.sql` | **ya** | RPC `organizer_transactions()` + index `event_id` untuk layar Peserta dan Laporan organizer |
+| 13 | `organizer_single_event.sql` | **ya, terakhir** | Batas satu event per organizer: unique index `events_one_per_organizer_idx`, trigger `guard_event_write`, grant `DELETE` untuk `authenticated` (hapus event tanpa tiket) |
+
+`organizer_reporting.sql` wajib dijalankan setelah `security_hardening.sql`.
+`organizer_single_event.sql` wajib dijalankan terakhir, setelah
+`organizer_reporting.sql`; tanpa file ini organizer masih bisa membuat lebih
+dari satu event lewat REST dan tombol hapus event belum berizin.
+
+Status project live per 17 Desember 2026: `security_hardening.sql` dan
+`organizer_reporting.sql` sudah diterapkan; RPC `organizer_transactions()`
+mengembalikan HTTP 200. `organizer_single_event.sql` **belum diterapkan** —
+jalankan manual di SQL Editor, lalu verifikasi read-only (probe `DELETE` id
+yang tidak ada harus 204, bukan 403, dan index `events_one_per_organizer_idx`
+ada).
 
 ## Jangan dijalankan (sudah digantikan `security_hardening.sql`)
 
@@ -50,8 +64,19 @@ from pg_proc
 join pg_namespace n on n.oid = pg_proc.pronamespace
 where n.nspname = 'public'
   and proname in ('is_admin', 'claim_device_token', 'confirm_payment',
-                  'fail_payment', 'delete_account', 'checkout')
+                  'fail_payment', 'delete_account', 'checkout',
+                  'organizer_transactions')
 order by proname;
+
+-- Index pendukung laporan organizer harus ada.
+select indexname
+from pg_indexes
+where schemaname = 'public'
+  and indexname in ('transactions_event_id_idx',
+                    'events_one_per_organizer_idx');
+
+-- authenticated harus punya hak DELETE pada events (dibatasi RLS pemilik).
+select has_table_privilege('authenticated', 'public.events', 'DELETE');
 
 -- Voucher demo harus ada, kuota 1 (single-use global).
 select code, discount, quota, active_from, active_to from public.vouchers;

@@ -19,17 +19,26 @@ Row Level Security, dan RPC). Pembayaran Midtrans masih disimulasikan di RPC
    dan **anon/publishable key** dari Settings > API.
 2. Buka **SQL Editor**. Untuk database baru, jalankan berurutan:
    1. `supabase/schema.sql` — tabel, RLS dasar, trigger profil.
-   2. `supabase/seed.sql` — 7 event demo + voucher.
-   3. `supabase/p2_event_content.sql` — organizer + rating.
-   4. `supabase/p2_notifications.sql` — tabel notifikasi + device token.
-   5. `supabase/push_webhook.sql` (opsional, butuh Vault + Edge Function).
-   6. **`supabase/security_hardening.sql` terakhir** — versi final RPC,
-      grant kolom, RLS, voucher single-use, dan aturan pembayaran.
+   2. `supabase/p2_event_content.sql` — organizer + rating.
+   3. `supabase/p2_notifications.sql` — tabel notifikasi + device token.
+   4. `supabase/p2_checkout_buyer.sql` — kolom data pembeli di transaksi.
+   5. `supabase/qty_voucher_stock.sql` — beli banyak tiket, stok, voucher.
+   6. `supabase/notification_generation.sql` — notifikasi otomatis transaksi & check-in.
+   7. `supabase/push_webhook.sql` (opsional, butuh Vault + Edge Function).
+   8. `supabase/avatars.sql` — bucket foto profil.
+   9. `supabase/realtime_tickets.sql` — Realtime untuk tiket.
+   10. `supabase/seed.sql` — 7 event demo + voucher.
+   11. `supabase/security_hardening.sql` — versi final RPC, grant kolom, RLS,
+       voucher single-use, dan aturan pembayaran.
+   12. `supabase/organizer_reporting.sql` — RPC `organizer_transactions()`
+       untuk layar Peserta dan Laporan organizer.
+   13. `supabase/organizer_single_event.sql` — **terakhir**; batas satu event
+       per organizer (unique index, trigger, grant hapus event).
 
-   File lama `p2_checkout_buyer.sql`, `notification_generation.sql`,
-   `qty_voucher_stock.sql`, `storage.sql`, dan `account_deletion.sql` sudah
-   digantikan oleh hardening. Detail dan urutan lengkap ada di
-   [`docs/BACKEND_HARDENING.md`](docs/BACKEND_HARDENING.md).
+   File lama `storage.sql`, `account_deletion.sql`, `voucher_single_use.sql`,
+   dan `organizer_events.sql` sudah digantikan oleh `security_hardening.sql`.
+   Urutan lengkap dan file yang tidak perlu dijalankan ada di
+   [`supabase/RUN_ORDER.md`](supabase/RUN_ORDER.md).
 3. (Disarankan untuk demo) Nonaktifkan konfirmasi email di
    Authentication > Providers > Email agar akun baru langsung dapat masuk.
 4. Salin contoh konfigurasi lokal, lalu isi URL dan anon key:
@@ -162,15 +171,14 @@ pwsh -File tool/verify-e2e.ps1
 
 `verify-e2e.ps1` membuat satu tiket uji baru setiap kali dijalankan.
 
-### Checklist P0
+### Checklist rilis
 
-Lihat [`docs/P0_CHECKLIST.md`](docs/P0_CHECKLIST.md) untuk urutan setup,
-E2E, dan pengujian kamera/PDF. Rincian hardening backend ada di
-[`docs/BACKEND_HARDENING.md`](docs/BACKEND_HARDENING.md).
+Lihat [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) untuk status kesiapan rilis
+dan [`supabase/RUN_ORDER.md`](supabase/RUN_ORDER.md) untuk urutan migrasi SQL.
 
 ## Struktur
 
-- `supabase/` — `schema.sql` (fondasi tabel/RLS/trigger), `seed.sql` (event + voucher), dan `security_hardening.sql` (migrasi final: RPC, grant kolom, RLS, storage, aturan bisnis).
+- `supabase/` — `schema.sql` (fondasi tabel/RLS/trigger), `seed.sql` (event + voucher), `security_hardening.sql` (migrasi final: RPC, grant kolom, RLS, storage, aturan bisnis), `organizer_reporting.sql` (RPC laporan organizer), dan `organizer_single_event.sql` (batas satu event per organizer). Urutan migrasi ada di `supabase/RUN_ORDER.md`.
 - `assets/images/events/` — tempat menaruh foto/poster event milikmu.
 - `lib/core/` — tema (`theme.dart`), breakpoint (`responsive.dart`), konfigurasi (`config.dart`), error (`errors.dart`).
 - `lib/services/` — kontrak `EventKuyApi`, implementasi `SupabaseApi`, `TicketPdfService`, dan `MockApiService` untuk test.

@@ -550,3 +550,337 @@ Ruang lingkup: P2 tanpa dark mode. Firebase/push live ditunda.
 | Reduced motion mengubah animasi global | Rendah | Hanya durasi; test khusus |
 | Feed notifikasi memecahkan empty state | Sedang | Empty state dipertahankan; badge hanya bila unread > 0 |
 | Firebase dianggap selesai | Sedang | Nyatakan scaffold-only dan belum terverifikasi di laporan |
+
+---
+
+# Implementation Plan: Organizer Completion (Audit Follow-up)
+
+## Overview
+
+Menutup tiga temuan Tinggi audit organizer dan melengkapi fitur operasional
+yang sebelumnya masih placeholder: daftar Peserta, pengaturan Tiket & Kuota,
+serta Laporan penjualan/check-in. Perubahan mencakup state dashboard, validasi
+editor, reset filter antar-sesi, satu migrasi RLS transaksi, model/API baru,
+tiga layar organizer, dan test regresi.
+
+## Architecture Decisions
+
+- **Dashboard memakai `EventProvider.allEvents`, bukan `events` yang terfilter.**
+  Filter pencarian/kategori milik pembeli tidak boleh menentukan data organizer.
+- **Statistik dashboard punya state loading/error/retry.** Kegagalan satu event
+  tidak lagi dianggap nol; data yang berhasil dimuat tetap ditampilkan dengan
+  banner peringatan, dan kegagalan total menampilkan tombol coba lagi.
+- **Filter EventProvider direset saat logout/hapus akun.** Dashboard tetap aman
+  karena memakai `allEvents`, reset mencegah filter bocor ke sesi berikutnya.
+- **Editor memakai `friendlyError()` dan validasi klien.** Harga dikunci bila
+  sudah ada tiket terjual; kuota terbatas tidak boleh lebih kecil dari `sold`.
+- **Transaksi organizer dibaca lewat satu metode API.**
+  `fetchOrganizerTransactions()` mengembalikan transaksi event milik organizer
+  beserta data pembeli dan status check-in tiket. Satu sumber data dipakai
+  Peserta dan Laporan agar angka konsisten.
+- **Transaksi dibaca lewat RPC `organizer_transactions()`, bukan policy SELECT
+  baru.** Fungsi `security definer` memfilter `e.organizer_id = auth.uid()` dan
+  menyertakan status check-in tiket. RPC yang belum dibuat menghasilkan error
+  yang terlihat, bukan daftar kosong yang sulit dibedakan dari "belum ada
+  penjualan". Aplikasi tetap menyaring `event_id` milik organizer sebagai
+  lapisan kedua.
+- **Tiket & Kuota memakai `EventProvider.saveEvent`.** Tidak ada endpoint baru;
+  editor kuota hanya mengirim draft event dengan kuota baru, sehingga aturan
+  backend (harga terkunci, kuota >= sold) tetap berlaku.
+- **Layar baru menerima `EventKuyApi?` untuk test.** Pola ini sama dengan
+  `TransactionHistoryScreen`; produksi memakai `SupabaseApi`.
+
+## Task List
+
+### Phase A: Correctness Fixes
+
+- [x] **Task A1: Dashboard stats loading/error/allEvents**
+  - Acceptance: dashboard memakai `allEvents`; kartu menampilkan placeholder
+    saat memuat, bukan 0; error total menampilkan banner + Coba Lagi; error
+    sebagian tetap menampilkan data yang berhasil; tidak ada fallback event
+    pertama saat user null.
+  - Verify: `flutter test test/organizer_dashboard_test.dart`,
+    `flutter test test/ui_smoke_test.dart --plain-name "OrganizerDashboard"`.
+  - Dependencies: None.
+  - Files: `lib/screens/organizer/organizer_dashboard_screen.dart`,
+    `test/ui_smoke_test.dart`, `test/organizer_dashboard_test.dart`.
+  - Estimated scope: Medium.
+
+- [x] **Task A2: Editor save errors + price/quota guards**
+  - Acceptance: error server ditampilkan lewat `friendlyError()`; field harga
+    disabled dan diberi alasan bila `event.sold > 0`; kuota terbatas < sold
+    ditolak sebelum request; pesan "Stok tiket habis." dsb. terlihat.
+  - Verify: `flutter test test/organizer_event_editor_test.dart`.
+  - Dependencies: None.
+  - Files: `lib/screens/organizer/organizer_event_editor_screen.dart`,
+    `lib/models/event_draft.dart`, `test/organizer_event_editor_test.dart`.
+  - Estimated scope: Small.
+
+- [x] **Task A3: EventProvider allEvents/resetFilters + logout cleanup**
+  - Acceptance: `allEvents` mengabaikan query/kategori; `resetFilters()`
+    mengosongkan keduanya; logout dan hapus akun memanggil reset; filter
+    pembeli tidak menyembunyikan event organizer di dashboard.
+  - Verify: `flutter test test/organizer_event_provider_test.dart`,
+    `flutter test test/organizer_dashboard_test.dart`.
+  - Dependencies: A1.
+  - Files: `lib/providers/event_provider.dart`,
+    `lib/screens/profile/profile_screen.dart`,
+    `test/organizer_event_provider_test.dart`.
+  - Estimated scope: Small.
+
+### Checkpoint A
+- [x] Test dashboard/editor/provider lulus
+- [x] `flutter analyze` bersih
+
+### Phase B: Organizer Data Layer
+
+- [x] **Task B1: SQL migration `organizer_reporting.sql`**
+  - Acceptance: RPC `organizer_transactions()` security definer hanya
+    mengembalikan transaksi event milik `auth.uid()`, menyertakan status dan
+    waktu check-in tiket; index `transactions(event_id)`; idempotent.
+  - Verify: review SQL; tidak ada service role key.
+  - Dependencies: None.
+  - Files: `supabase/organizer_reporting.sql`.
+  - Estimated scope: Small.
+
+- [x] **Task B2: Model + API transaksi organizer**
+  - Acceptance: `OrganizerTransaction` memuat event, tiket, pembeli, nominal,
+    waktu bayar/check-in; `fetchOrganizerTransactions()` ada di kontrak,
+    SupabaseApi, dan Mock; `Ticket.checkedInAt` terisi dari Supabase/mock.
+  - Verify: `flutter test test/organizer_reporting_test.dart`,
+    `flutter test test/ticket_watch_test.dart`.
+  - Dependencies: B1 (untuk live), model/API bisa paralel.
+  - Files: `lib/models/organizer_transaction.dart`, `lib/models/ticket.dart`,
+    `lib/services/api_service.dart`, `lib/services/supabase_api.dart`,
+    `lib/services/mock_api_service.dart`,
+    `test/organizer_reporting_test.dart`.
+  - Estimated scope: Medium.
+
+### Checkpoint B
+- [x] Mock checkout menghasilkan transaksi organizer yang bisa dibaca
+- [x] `flutter analyze` bersih
+
+### Phase C: Organizer Screens
+
+- [x] **Task C1: Layar Peserta**
+  - Acceptance: daftar peserta paid/checked-in dengan nama, email, telepon,
+    kode tiket, event, status, dan waktu check-in; pencarian + filter event;
+    loading/error/empty state; pull-to-refresh.
+  - Verify: `flutter test test/organizer_participants_test.dart`.
+  - Dependencies: B2.
+  - Files: `lib/screens/organizer/organizer_participants_screen.dart`,
+    `test/organizer_participants_test.dart`.
+  - Estimated scope: Medium.
+
+- [x] **Task C2: Layar Tiket & Kuota**
+  - Acceptance: daftar event dengan harga, terjual, kuota, progress; dialog
+    kuota memvalidasi >= sold (0 = tanpa batas); simpan memperbarui provider;
+    error ditampilkan jelas.
+  - Verify: `flutter test test/organizer_tickets_test.dart`.
+  - Dependencies: A2, A3.
+  - Files: `lib/screens/organizer/organizer_tickets_screen.dart`,
+    `lib/models/event_draft.dart`, `test/organizer_tickets_test.dart`.
+  - Estimated scope: Medium.
+
+- [x] **Task C3: Layar Laporan**
+  - Acceptance: ringkasan tiket terjual, check-in, tingkat check-in,
+    pendapatan tiket, total dibayar pembeli; rincian per event; loading/error/
+    empty; pull-to-refresh.
+  - Verify: `flutter test test/organizer_reports_test.dart`.
+  - Dependencies: B2.
+  - Files: `lib/screens/organizer/organizer_reports_screen.dart`,
+    `test/organizer_reports_test.dart`.
+  - Estimated scope: Medium.
+
+- [x] **Task C4: Wire dashboard menu**
+  - Acceptance: menu Peserta/Tiket/Laporan membuka layar masing-masing,
+    bukan snackbar; kembali ke dashboard menyegarkan statistik.
+  - Verify: `flutter test test/organizer_dashboard_test.dart`,
+    `flutter test test/organizer_navigation_test.dart`.
+  - Dependencies: C1, C2, C3.
+  - Files: `lib/screens/organizer/organizer_dashboard_screen.dart`,
+    `test/organizer_dashboard_test.dart`.
+  - Estimated scope: Small.
+
+### Checkpoint C
+- [x] Tiga layar bebas overflow di 390/768/1400
+- [x] Test navigasi menu lulus
+- [x] `flutter analyze` bersih
+
+### Phase D: Verification & Report
+
+- [x] **Task D1: Full verification**
+  - Acceptance: `flutter analyze` bersih; `flutter test` lulus;
+    web release build sukses.
+  - Verify: tiga perintah Definition of Done.
+  - Dependencies: A-C.
+  - Files: tidak ada perubahan kode baru.
+  - Estimated scope: Small.
+
+- [x] **Task D2: Koreksi Bab 6 + rebuild DOCX**
+  - Acceptance: kalimat harga/kuota pada kartu event dihapus/disesuaikan;
+    status menu Peserta/Tiket/Laporan diperbarui bila perlu; DOCX filled dan
+    template dibangun ulang serta lolos validasi OpenXML.
+  - Verify: cek jumlah gambar/tabel/placeholder; validasi zip XML.
+  - Dependencies: D1.
+  - Files: `C:\Users\Orang\AppData\Local\Temp\opencode\bab6_build\build_bab6.js`,
+    `Laporan_Progress_EventKuy_Bab6.docx`,
+    `Laporan_Progress_EventKuy_Bab6_TEMPLATE_GAMBAR.docx`.
+  - Estimated scope: Small.
+
+- [x] **Task D3: Catat migrasi manual**
+  - Acceptance: instruksi menjalankan `supabase/organizer_reporting.sql`
+    disampaikan; status live read-only diverifikasi bila memungkinkan.
+  - Verify: SQL Editor manual oleh user.
+  - Dependencies: B1.
+  - Files: `supabase/organizer_reporting.sql`, `tasks/todo.md`.
+  - Estimated scope: XS.
+  - Catatan: instruksi sudah dicatat; verifikasi live belum dilakukan karena
+    kredensial SQL Editor dipegang user.
+
+### Checkpoint D
+- [x] Definition of Done lulus
+- [x] Dokumen Bab 6 akurat
+- [x] Migrasi manual dan sisa keterbatasan dicatat
+
+---
+
+# Implementation Plan: MVVM Formalization
+
+## Overview
+
+Memformalkan arsitektur EventKuy dari “layered + Provider/ChangeNotifier yang
+mirip MVVM” menjadi MVVM yang konsisten: View tidak mengetahui sumber data,
+ViewModel menangani state dan orchestrasi, Model tetap DTO, dan `EventKuyApi`
+tetap menjadi kontrak data. Pekerjaan dilakukan bertahap per layar, bukan
+rewrite, agar 321 test yang sudah hijau tetap menjadi jaring pengaman.
+
+## Architecture Decisions
+
+- **ViewModel = `ChangeNotifier`.** Tidak menambah framework baru. `provider`
+  tetap dipakai; yang berubah adalah disiplin pemisahan tanggung jawab.
+- **Folder `lib/providers/` dipertahankan.** `Provider` adalah mekanisme,
+  `ViewModel` adalah peran. Rename global tidak dilakukan karena kosmetik.
+- **ViewModel layar didaftarkan per rute.** `ChangeNotifierProvider` membungkus
+  layar, bukan didaftarkan di `MultiProvider` global, agar lifecycle mengikuti
+  layar dan tidak bocor antar-tab.
+- **View hanya boleh:** merender, meneruskan input ke ViewModel, dan menyimpan
+  state UI murni (obscure password, index carousel, tab, controller teks).
+- **ViewModel tidak mengimpor Flutter UI.** Boleh `ChangeNotifier`; tidak boleh
+  `BuildContext`, widget, atau navigasi.
+- **`EventKuyApi` tetap menjadi kontrak data.** Tidak dipecah per domain dalam
+  pekerjaan ini; pemecahan kontrak bisa menjadi plan terpisah.
+- **`AuthApi` adalah pengecualian yang diperbaiki.** `AuthProvider` saat ini
+  memakai `Supabase.instance.client` langsung; task 2.1 menutup celah ini.
+- **Tidak menambah UseCase/Repository per domain.** Itu Clean Architecture,
+  bukan MVVM, dan bukan scope pekerjaan ini.
+
+## Task List
+
+### Phase 0: Baseline & Konvensi
+- [ ] Task 0.1: Konvensi MVVM (`docs/MVVM_CONVENTION.md`)
+- [ ] Task 0.2: Baseline `flutter analyze`, `flutter test`, web build
+
+### Checkpoint: Baseline
+- [ ] Baseline hijau
+- [ ] Konvensi disetujui user
+
+### Phase 1: Organizer
+- [ ] Task 1.1: `ParticipantsViewModel`
+- [ ] Task 1.2: `ReportsViewModel`
+- [ ] Task 1.3: `TransactionHistoryViewModel`
+- [ ] Task 1.4: `EventEditorViewModel`
+
+### Checkpoint: Organizer
+- [ ] Tidak ada `SupabaseApi()` di `lib/screens/organizer/`
+- [ ] Test organizer lulus; smoke 390/768/1400 bebas overflow
+- [ ] `flutter analyze` bersih
+
+### Phase 2: Auth & Checkout (Opsional)
+- [ ] Task 2.1: `AuthApi` + implementasi Supabase
+- [ ] Task 2.2: `LoginViewModel` + `RegisterViewModel`
+- [ ] Task 2.3: `CheckoutViewModel` — form, qty, voucher
+- [ ] Task 2.4: `CheckoutViewModel` — proses bayar & navigasi
+
+### Checkpoint: Auth & Checkout
+- [ ] Test auth + checkout lulus
+- [ ] Tidak ada `Supabase.instance` di provider selain implementasi `AuthApi`
+- [ ] `flutter analyze` bersih
+
+### Phase 3: Verifikasi & Dokumentasi
+- [ ] Task 3.1: Perbarui `README.md` dan `LAPORAN_PROGRESS.md`
+- [ ] Task 3.2: Definition of Done penuh
+- [ ] Task 3.3: Regression manual
+
+### Checkpoint: Selesai
+- [ ] Definition of Done lulus
+- [ ] Dokumentasi akurat
+- [ ] Sisa keterbatasan dicatat
+
+Detail acceptance criteria, file, dan scope per task ada di `tasks/todo.md`
+bagian **MVVM Formalization**.
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Big-bang rewrite memecahkan 321 test | Tinggi | Per layar; checkpoint di tiap phase |
+| VM layar bocor state antar-tab | Sedang | Provider per rute, bukan global |
+| `BuildContext` masuk ke VM | Sedang | Aturan konvensi + code review |
+| Perilaku UI berubah saat ekstraksi | Sedang | Widget test lama wajib lulus tanpa diubah |
+| Task checkout terlalu besar | Sedang | Dipecah menjadi 2.3 dan 2.4 |
+| Waktu melebihi perkiraan | Rendah | Phase 2 opsional, bisa ditunda |
+
+## Open Questions
+
+- Apakah nama class lama (`EventProvider`, `TicketProvider`) perlu diubah
+  menjadi `*ViewModel`? Rekomendasi: tidak, kecuali diminta rubrik/laporan.
+- Apakah `AuthApi` masuk scope sekarang atau ditunda? Rekomendasi: tunda sampai
+  Phase 1 selesai.
+- Apakah `EventEditorViewModel` perlu menangani pemilihan gambar? Rekomendasi:
+  tidak; View tetap memegang `ImagePicker`, VM hanya menerima file/bytes.
+
+---
+
+# Plan: Batas Satu Event per Organizer
+
+Status: **Disetujui** (17 Desember 2026). Spec: `SPEC-organizer-single-event.md`.
+Tidak mengubah rencana MVVM di atas; ini pekerjaan terpisah yang ditambahkan
+setelahnya.
+
+## Phase S0 — Kontrak & Aturan Bersama
+- [x] Task S0.1: `lib/core/organizer_rules.dart` — konstanta `maxEventsPerOrganizer = 1` dan `organizerEventLimitMessage`.
+  - Acceptance: satu sumber pesan batas untuk UI, mock, dan provider.
+  - Verify: `test/organizer_single_event_test.dart`, `flutter analyze`.
+- [x] Task S0.2: `lib/core/errors.dart` — petakan Postgrest `23505` dengan constraint `events_one_per_organizer_idx` ke `organizerEventLimitMessage`.
+  - Acceptance: error unik index tampil sebagai pesan batas, bukan "Data sudah ada.".
+  - Verify: unit test `friendlyError`.
+
+## Phase S1 — Data Layer & Provider
+- [x] Task S1.1: `EventKuyApi.deleteEvent(String eventId)` di `lib/services/api_service.dart`.
+- [x] Task S1.2: `MockApiService` — tolak `createEvent` bila `organizerId` sudah memiliki event; implementasi `deleteEvent` (tolak bila event punya tiket; lempar `StateError` bila tidak ditemukan).
+- [x] Task S1.3: `SupabaseApi.deleteEvent` — `.from('events').delete().eq('id', id).select('id')`; lempar `StateError('Event tidak ditemukan.')` bila 0 baris.
+- [x] Task S1.4: `EventProvider` — `ownedEventCount(userId)`, `canCreateEvent(userId)`, `deleteEvent(eventId)` yang memperbarui daftar lokal.
+  - Acceptance: update/baca tetap berjalan; hapus membebaskan slot.
+  - Verify: `test/organizer_single_event_test.dart`, `test/event_crud_test.dart`.
+
+## Phase S2 — UI Dashboard & Editor
+- [x] Task S2.1: Dashboard — sembunyikan tombol "Buat Event Baru" bila `canCreateEvent(user?.id)` false; tampilkan "Maksimal 1 event"; guard `_openEditor`; setelah hapus tampilkan "Event berhasil dihapus.".
+- [x] Task S2.2: Editor — guard `_save` mode buat bila batas tercapai; ikon hapus (`event-editor-delete`) di AppBar mode edit + dialog konfirmasi (`event-editor-delete-confirm`); pop `false` saat terhapus, `true` saat tersimpan, `null` saat kembali.
+  - Acceptance: event bertiket menampilkan pesan gagal dan tetap ada.
+  - Verify: widget test dashboard/editor.
+
+## Phase S3 — Database, Dokumentasi & Verifikasi
+- [x] Task S3.1: `supabase/organizer_single_event.sql` — unique partial index `events_one_per_organizer_idx`, `grant delete on table public.events to authenticated`, update `guard_event_write` (tolak INSERT kedua).
+- [x] Task S3.2: Perbarui `supabase/RUN_ORDER.md` (#13), `README.md`, `LAUNCH_CHECKLIST.md`, dan catatan usang di `tasks/todo.md`.
+- [x] Task S3.3: `flutter analyze` bersih dan seluruh `flutter test` lulus (338 test).
+- [ ] Task S3.4: (Manual user) jalankan `supabase/organizer_single_event.sql` di Supabase SQL Editor; verifikasi read-only probe DELETE 204 dan index ada.
+
+## Risiko
+| Risiko | Mitigasi |
+|---|---|
+| Race dua insert bersamaan | Unique partial index `events_one_per_organizer_idx` |
+| Organizer diuji lewat REST langsung | Trigger `guard_event_write` + index, bukan hanya UI |
+| Hapus event bertiket menghapus tiket pembeli | Trigger `prevent_event_delete_with_tickets` dipertahankan |
+| Data lama organizer dengan >1 event | Batas hanya ditegakkan saat INSERT; data lama tidak dihapus |
+| Error unik bocor ke UI | `friendlyError` memetakan nama constraint ke pesan batas |
