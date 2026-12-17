@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'organizer_rules.dart';
+
 /// Pesan error yang ramah untuk ditampilkan ke pengguna.
 ///
 /// Detail mentah dari server tidak pernah diteruskan langsung ke UI karena
@@ -55,6 +57,9 @@ String _postgrestMessage(PostgrestException error) {
     case '42501':
       return 'Kamu tidak punya akses untuk tindakan ini.';
     case '23505':
+      if (error.message.contains('events_one_per_organizer_idx')) {
+        return organizerEventLimitMessage;
+      }
       return 'Data sudah ada.';
     case '23503':
       return 'Data terkait tidak ditemukan.';

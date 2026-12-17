@@ -3,6 +3,7 @@ import '../models/check_in_result.dart';
 import '../models/checkout_result.dart';
 import '../models/event.dart';
 import '../models/event_draft.dart';
+import '../models/organizer_transaction.dart';
 import '../models/ticket.dart';
 import '../models/transaction_record.dart';
 import '../models/voucher.dart';
@@ -18,9 +19,17 @@ abstract class EventKuyApi {
   /// Ubah event milik organizer yang sedang login.
   Future<Event> updateEvent(String eventId, EventDraft draft);
 
+  /// Hapus event milik organizer yang sedang login.
+  /// Event yang sudah memiliki tiket ditolak oleh server.
+  Future<void> deleteEvent(String eventId);
+
   Future<List<Ticket>> fetchTickets();
 
   Future<List<Ticket>> fetchEventTickets(String eventId);
+
+  /// Transaksi pada event milik organizer yang sedang login.
+  /// Dipakai layar Peserta dan Laporan.
+  Future<List<OrganizerTransaction>> fetchOrganizerTransactions();
 
   /// Beli [qty] tiket sekaligus. Server memvalidasi stok dan memastikan
   /// satu voucher hanya bisa dipakai sekali oleh user yang sama.

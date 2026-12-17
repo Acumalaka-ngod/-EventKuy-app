@@ -6,6 +6,7 @@ import '../../core/responsive.dart';
 import '../../core/theme.dart';
 import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/event_provider.dart';
 import '../../providers/favorite_provider.dart';
 import '../../providers/ticket_provider.dart';
 import '../auth/login_screen.dart';
@@ -97,6 +98,7 @@ class ProfileScreen extends StatelessWidget {
                       Navigator.pop(ctx);
                       await context.read<AuthProvider>().logout();
                       if (context.mounted) {
+                        context.read<EventProvider>().resetFilters();
                         context.read<FavoriteProvider>().clear();
                         context.read<TicketProvider>().clear();
                       }
@@ -149,6 +151,7 @@ class ProfileScreen extends StatelessWidget {
               try {
                 await context.read<AuthProvider>().deleteAccount();
                 if (!context.mounted) return;
+                context.read<EventProvider>().resetFilters();
                 context.read<FavoriteProvider>().clear();
                 context.read<TicketProvider>().clear();
                 Navigator.pushAndRemoveUntil(

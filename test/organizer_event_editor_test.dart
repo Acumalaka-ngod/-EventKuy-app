@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:eventkuy/core/formatters.dart';
 import 'package:eventkuy/core/theme.dart';
 import 'package:eventkuy/models/event.dart';
+import 'package:eventkuy/models/event_draft.dart';
 import 'package:eventkuy/models/user.dart';
 import 'package:eventkuy/providers/auth_provider.dart';
 import 'package:eventkuy/providers/event_provider.dart';
@@ -344,6 +345,60 @@ void main() {
     expect(uploader.uploadCalls, 0);
   });
 
+  testWidgets('harga terkunci bila event sudah punya tiket terjual', (
+    tester,
+  ) async {
+    final api = MockApiService();
+    final events = await _loadedProvider(tester, api);
+    final event = events.events.first.copyWith(sold: 3);
+
+    await _open(tester, events: events, event: event);
+
+    expect(_field(tester, 'event-editor-price').enabled, isFalse);
+    expect(
+      find.text('Harga tidak bisa diubah setelah ada tiket terjual.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('kuota lebih kecil dari tiket terjual ditolak di klien', (
+    tester,
+  ) async {
+    final api = MockApiService();
+    final events = await _loadedProvider(tester, api);
+    final event = events.events.first.copyWith(sold: 10);
+    final originalQuota = event.quota;
+
+    await _open(tester, events: events, event: event);
+    await tester.enterText(
+      find.byKey(const ValueKey('event-editor-quota')),
+      '5',
+    );
+    await tester.tap(find.byKey(const ValueKey('event-editor-save')));
+    await tester.pump();
+
+    expect(
+      find.text('Kuota tidak boleh kurang dari tiket terjual (10).'),
+      findsOneWidget,
+    );
+    expect(events.eventById(event.id)?.quota, originalQuota);
+  });
+
+  testWidgets('pesan bisnis dari server ditampilkan saat simpan gagal', (
+    tester,
+  ) async {
+    final api = _FailingUpdateApi();
+    final events = await _loadedProvider(tester, api);
+    final event = events.events.first;
+
+    await _open(tester, events: events, event: event);
+    await tester.tap(find.byKey(const ValueKey('event-editor-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stok tiket habis.'), findsOneWidget);
+    expect(find.text('Gagal menyimpan event. Coba lagi.'), findsNothing);
+  });
+
   testWidgets('menghapus poster mengosongkan image_url saat disimpan', (
     tester,
   ) async {
@@ -368,4 +423,11 @@ void main() {
     expect(events.eventById(event.id)?.imageUrl, isEmpty);
     expect(uploader.deleteCalls, 1);
   });
+}
+
+class _FailingUpdateApi extends MockApiService {
+  @override
+  Future<Event> updateEvent(String eventId, EventDraft draft) async {
+    throw StateError('Stok tiket habis.');
+  }
 }

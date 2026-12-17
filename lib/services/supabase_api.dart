@@ -6,6 +6,7 @@ import '../models/check_in_result.dart';
 import '../models/checkout_result.dart';
 import '../models/event.dart';
 import '../models/event_draft.dart';
+import '../models/organizer_transaction.dart';
 import '../models/ticket.dart';
 import '../models/transaction_record.dart';
 import '../models/voucher.dart';
@@ -97,6 +98,18 @@ class SupabaseApi implements EventKuyApi {
     return _eventFromRow(row);
   }
 
+  @override
+  Future<void> deleteEvent(String eventId) async {
+    final rows = await _client
+        .from('events')
+        .delete()
+        .eq('id', eventId)
+        .select('id');
+    if (rows.isEmpty) {
+      throw StateError('Event tidak ditemukan.');
+    }
+  }
+
   Event _eventFromRow(Map<String, dynamic> row) {
     final json = Map<String, dynamic>.from(row);
     final orgList = json['organizers'];
@@ -142,7 +155,7 @@ class SupabaseApi implements EventKuyApi {
   Future<List<Ticket>> fetchTickets() async {
     final rows = await _client
         .from('tickets')
-        .select('code, event_id, status, events(title)')
+        .select('code, event_id, status, checked_in_at, events(title)')
         .eq('user_id', _userId)
         .order('created_at', ascending: false);
     return rows.map(_ticketFromRow).toList(growable: false);
@@ -152,7 +165,7 @@ class SupabaseApi implements EventKuyApi {
   Future<List<Ticket>> fetchEventTickets(String eventId) async {
     final rows = await _client
         .from('tickets')
-        .select('code, event_id, status, events(title)')
+        .select('code, event_id, status, checked_in_at, events(title)')
         .eq('event_id', eventId)
         .order('created_at', ascending: true);
     return rows.map(_ticketFromRow).toList(growable: false);
@@ -166,7 +179,21 @@ class SupabaseApi implements EventKuyApi {
       'event_id': row['event_id'],
       'event_title': title ?? '',
       'status': row['status'],
+      'checked_in_at': row['checked_in_at'],
     });
+  }
+
+  @override
+  Future<List<OrganizerTransaction>> fetchOrganizerTransactions() async {
+    final result = await _client.rpc('organizer_transactions');
+    final rows = result is List ? result : const [];
+    return rows
+        .whereType<Map>()
+        .map(
+          (row) =>
+              OrganizerTransaction.fromJson(Map<String, dynamic>.from(row)),
+        )
+        .toList(growable: false);
   }
 
   @override
@@ -213,7 +240,9 @@ class SupabaseApi implements EventKuyApi {
     final rows = await _client
         .from('transactions')
         .select(
-          'id, total, payment_method, status, created_at, '
+          'id, event_id, subtotal, admin_fee, discount, total, '
+          'payment_method, status, created_at, paid_at, '
+          'buyer_name, buyer_email, buyer_phone, '
           'tickets(code), events(title)',
         )
         .eq('user_id', _userId)

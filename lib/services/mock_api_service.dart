@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import '../core/organizer_rules.dart';
 import '../models/app_notification.dart';
 import '../models/check_in_result.dart';
 import '../models/checkout_result.dart';
 import '../models/event.dart';
 import '../models/event_draft.dart';
 import '../models/organizer.dart';
+import '../models/organizer_transaction.dart';
 import '../models/ticket.dart';
 import '../models/transaction_record.dart';
 import '../models/voucher.dart';
@@ -234,6 +236,10 @@ class MockApiService implements EventKuyApi {
 
   @override
   Future<Event> createEvent(EventDraft draft) async {
+    if (organizerId != null &&
+        _events.any((event) => event.organizerId == organizerId)) {
+      throw StateError(organizerEventLimitMessage);
+    }
     final event = Event(
       id: 'mock-event-${DateTime.now().microsecondsSinceEpoch}',
       organizerId: organizerId,
@@ -283,6 +289,16 @@ class MockApiService implements EventKuyApi {
     _events[index] = updated;
     _events.sort((a, b) => a.date.compareTo(b.date));
     return updated;
+  }
+
+  @override
+  Future<void> deleteEvent(String eventId) async {
+    final index = _events.indexWhere((event) => event.id == eventId);
+    if (index == -1) throw StateError('Event tidak ditemukan.');
+    if (_tickets.any((ticket) => ticket.eventId == eventId)) {
+      throw StateError('Event yang sudah memiliki tiket tidak dapat dihapus.');
+    }
+    _events.removeAt(index);
   }
 
   @override
@@ -355,14 +371,19 @@ class MockApiService implements EventKuyApi {
         0,
         TransactionRecord(
           id: 'TRX-MOCK${_counter.toString().padLeft(6, '0')}',
+          eventId: event.id,
           eventTitle: event.title,
           ticketCode: ticket.code,
+          subtotal: event.price.toDouble(),
+          adminFee: 2500,
+          discount: ticketDiscount.toDouble(),
           total: (event.price + 2500 - ticketDiscount)
               .clamp(0, 1 << 31)
               .toDouble(),
           paymentMethod: paymentMethod,
           status: 'paid',
           createdAt: DateTime.now(),
+          paidAt: DateTime.now(),
           buyerName: buyerName.trim(),
           buyerEmail: buyerEmail.trim(),
           buyerPhone: buyerPhone.trim(),
@@ -395,7 +416,10 @@ class MockApiService implements EventKuyApi {
     if (_tickets[i].status == 'checked_in') {
       throw StateError('Tiket sudah pernah check-in');
     }
-    _tickets[i] = _tickets[i].copyWith(status: 'checked_in');
+    _tickets[i] = _tickets[i].copyWith(
+      status: 'checked_in',
+      checkedInAt: DateTime.now(),
+    );
     _notifyTicketChanged();
 
     var eventTitle = _tickets[i].eventTitle;
@@ -413,6 +437,51 @@ class MockApiService implements EventKuyApi {
   @override
   Future<List<TransactionRecord>> fetchTransactions() async {
     return List.unmodifiable(_transactions);
+  }
+
+  @override
+  Future<List<OrganizerTransaction>> fetchOrganizerTransactions() async {
+    final result = <OrganizerTransaction>[];
+    for (final transaction in _transactions) {
+      Event? event;
+      for (final candidate in _events) {
+        if (candidate.id == transaction.eventId) {
+          event = candidate;
+          break;
+        }
+      }
+
+      Ticket? ticket;
+      for (final candidate in _tickets) {
+        if (candidate.code == transaction.ticketCode) {
+          ticket = candidate;
+          break;
+        }
+      }
+
+      result.add(
+        OrganizerTransaction(
+          id: transaction.id,
+          eventId: transaction.eventId,
+          eventTitle: event?.title ?? transaction.eventTitle,
+          ticketCode: transaction.ticketCode,
+          ticketStatus: ticket?.status ?? 'pending',
+          buyerName: transaction.buyerName,
+          buyerEmail: transaction.buyerEmail,
+          buyerPhone: transaction.buyerPhone,
+          subtotal: transaction.subtotal,
+          adminFee: transaction.adminFee,
+          discount: transaction.discount,
+          total: transaction.total,
+          paymentMethod: transaction.paymentMethod,
+          status: transaction.status,
+          createdAt: transaction.createdAt,
+          paidAt: transaction.paidAt,
+          checkedInAt: ticket?.checkedInAt,
+        ),
+      );
+    }
+    return List.unmodifiable(result);
   }
 
   @override

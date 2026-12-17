@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/event_status.dart';
+import '../../core/organizer_rules.dart';
 import '../../core/responsive.dart';
 import '../../core/theme.dart';
 import '../../models/event.dart';
@@ -9,21 +10,28 @@ import '../../models/ticket.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/event_provider.dart';
 import '../../providers/ticket_provider.dart';
+import '../../services/api_service.dart';
 import '../../widgets/app_logo.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/event_card.dart';
 import '../../widgets/event_image.dart';
 import 'organizer_event_editor_screen.dart';
+import 'organizer_participants_screen.dart';
+import 'organizer_reports_screen.dart';
+import 'organizer_tickets_screen.dart';
 
 /// Dashboard Event Organizer — sesuai desain baru:
 /// kartu event dengan badge status, statistik peserta/check-in/terjual,
 /// dan daftar menu "Kelola Event".
 class OrganizerDashboardScreen extends StatefulWidget {
-  const OrganizerDashboardScreen({super.key, this.refreshSignal});
+  const OrganizerDashboardScreen({super.key, this.refreshSignal, this.api});
 
   /// Sinyal dari shell navigasi untuk memuat ulang statistik, misalnya
   /// setelah organizer kembali dari Scan QR check-in.
   final Listenable? refreshSignal;
+
+  /// Diisi pada test agar layar Peserta/Laporan tidak menyentuh Supabase.
+  final EventKuyApi? api;
 
   @override
   State<OrganizerDashboardScreen> createState() =>
@@ -34,6 +42,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   List<Ticket> _eventTickets = const [];
   String? _loadedEventsKey;
   bool _loadingStats = false;
+  String? _statsError;
 
   @override
   void initState() {
@@ -41,13 +50,10 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
     widget.refreshSignal?.addListener(_handleRefreshSignal);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final events = context.read<EventProvider>();
-      if (events.events.isEmpty) {
-        events
-            .loadEvents()
-            .then((_) {
-              if (mounted) _loadStats();
-            })
-            .catchError((_) {});
+      if (events.allEvents.isEmpty) {
+        events.loadEvents().then((_) {
+          if (mounted) _loadStats();
+        });
       } else {
         _loadStats();
       }
@@ -74,62 +80,71 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   }
 
   /// Statistik dihitung dari seluruh event milik organizer yang login.
+  ///
+  /// Kegagalan satu event tidak diubah menjadi angka 0. Data yang berhasil
+  /// dimuat tetap ditampilkan, sedangkan kegagalan total memunculkan tombol
+  /// coba lagi supaya organizer tidak mengambil keputusan dari data palsu.
   Future<void> _loadStats({bool force = false}) async {
     if (!mounted) return;
 
     final user = context.read<AuthProvider>().user;
     final myEvents = _eventsForUser(
       user?.id,
-      context.read<EventProvider>().events,
+      context.read<EventProvider>().allEvents,
     );
     if (myEvents.isEmpty) {
-      if (_loadedEventsKey != null) {
+      if (_loadedEventsKey != null ||
+          _eventTickets.isNotEmpty ||
+          _statsError != null ||
+          _loadingStats) {
         setState(() {
           _eventTickets = const [];
           _loadedEventsKey = null;
           _loadingStats = false;
+          _statsError = null;
         });
       }
       return;
     }
 
     final key = _eventsKey(myEvents);
-    if (!force && _loadedEventsKey == key) return;
+    if (!force && _loadedEventsKey == key && _statsError == null) return;
 
-    setState(() => _loadingStats = true);
+    setState(() {
+      _loadingStats = true;
+      _statsError = null;
+    });
+
     final tickets = <Ticket>[];
-    try {
-      final provider = context.read<TicketProvider>();
-      for (final event in myEvents) {
-        try {
-          tickets.addAll(await provider.ticketsForEvent(event.id));
-        } catch (_) {
-          // Satu event gagal dimuat tidak boleh mengosongkan statistik
-          // event lainnya.
-        }
+    var failed = 0;
+    final provider = context.read<TicketProvider>();
+    for (final event in myEvents) {
+      try {
+        tickets.addAll(await provider.ticketsForEvent(event.id));
+      } catch (_) {
+        failed++;
       }
-      if (!mounted) return;
-      setState(() {
-        _eventTickets = tickets;
-        _loadedEventsKey = key;
-        _loadingStats = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _eventTickets = const [];
-        _loadingStats = false;
-      });
     }
+    if (!mounted) return;
+
+    final success = myEvents.length - failed;
+    setState(() {
+      if (success > 0 || failed == 0) _eventTickets = tickets;
+      _loadedEventsKey = failed == 0 ? key : null;
+      _statsError = switch (failed) {
+        0 => null,
+        _ when success == 0 => 'Statistik gagal dimuat.',
+        _ => 'Sebagian statistik gagal dimuat.',
+      };
+      _loadingStats = false;
+    });
   }
 
   /// Event yang ditampilkan harus milik organizer yang sedang login.
-  /// Saat `userId` null (mis. widget test), pakai event pertama sebagai
-  /// fallback agar dashboard tetap bisa dirender tanpa sesi.
+  /// Tidak ada fallback ke event pertama: tanpa sesi, tidak ada data yang
+  /// boleh ditampilkan sebagai milik pengguna.
   List<Event> _eventsForUser(String? userId, List<Event> events) {
-    if (userId == null) {
-      return events.isEmpty ? const [] : [events.first];
-    }
+    if (userId == null) return const [];
     return events.where((event) => event.organizerId == userId).toList();
   }
 
@@ -155,11 +170,12 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
       );
     }
     final eventProvider = context.watch<EventProvider>();
-    final myEvents = _eventsForUser(user?.id, eventProvider.events);
+    final myEvents = _eventsForUser(user?.id, eventProvider.allEvents);
 
     if (myEvents.isNotEmpty &&
         _loadedEventsKey != _eventsKey(myEvents) &&
-        !_loadingStats) {
+        !_loadingStats &&
+        _statsError == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadStats();
       });
@@ -220,9 +236,12 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                 const SizedBox(height: 18),
 
                 if (myEvents.isNotEmpty) ...[
-                  _buildStatsRow(),
+                  _buildStatsSection(),
                   const SizedBox(height: 22),
-                  _buildEventListHeader(myEvents.length),
+                  _buildEventListHeader(
+                    myEvents.length,
+                    canCreate: eventProvider.canCreateEvent(user?.id),
+                  ),
                   const SizedBox(height: 10),
                   ...myEvents.map(
                     (event) => Padding(
@@ -245,7 +264,11 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
                   ),
                   const SizedBox(height: 10),
                   _buildManageList(context),
-                ] else if (!eventProvider.loading) ...[
+                ] else if (eventProvider.loading) ...[
+                  _buildEventsLoading(),
+                ] else if (eventProvider.error != null) ...[
+                  _buildEventsError(eventProvider),
+                ] else ...[
                   _buildNoEvent(),
                 ],
                 const SizedBox(height: 24),
@@ -258,33 +281,53 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   }
 
   Future<void> _openEditor([Event? event]) async {
-    final saved = await Navigator.push<bool>(
+    final events = context.read<EventProvider>();
+    if (event == null) {
+      final user = context.read<AuthProvider>().user;
+      if (user == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sesi login tidak ditemukan.')),
+        );
+        return;
+      }
+      if (!events.canCreateEvent(user.id)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(organizerEventLimitMessage),
+            backgroundColor: AppTheme.red,
+          ),
+        );
+        return;
+      }
+    }
+
+    final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => OrganizerEventEditorScreen(event: event),
       ),
     );
-    if (!mounted || saved != true) return;
+    if (!mounted || result == null) return;
 
-    final events = context.read<EventProvider>();
     await events.loadEvents(force: true);
     if (!mounted) return;
     await _loadStats(force: true);
     if (!mounted) return;
 
+    final String message;
+    if (result) {
+      message = event == null
+          ? 'Event berhasil dibuat.'
+          : 'Event berhasil diperbarui.';
+    } else {
+      message = 'Event berhasil dihapus.';
+    }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          event == null
-              ? 'Event berhasil dibuat.'
-              : 'Event berhasil diperbarui.',
-        ),
-        duration: const Duration(seconds: 2),
-      ),
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
     );
   }
 
-  Widget _buildEventListHeader(int count) {
+  Widget _buildEventListHeader(int count, {required bool canCreate}) {
     return Row(
       children: [
         Expanded(
@@ -298,20 +341,94 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
             ),
           ),
         ),
-        TextButton.icon(
-          onPressed: _openEditor,
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('Buat Event Baru'),
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            foregroundColor: AppTheme.primary,
-            textStyle: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+        if (canCreate)
+          TextButton.icon(
+            onPressed: _openEditor,
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Buat Event Baru'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              foregroundColor: AppTheme.primary,
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          )
+        else
+          const Text(
+            'Maksimal $maxEventsPerOrganizer event',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textMuted,
             ),
           ),
-        ),
       ],
+    );
+  }
+
+  Widget _buildEventsLoading() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: const Column(
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 12),
+          Text(
+            'Memuat event...',
+            style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEventsError(EventProvider provider) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppTheme.redSoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.red.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.cloud_off_rounded, color: AppTheme.red, size: 32),
+          const SizedBox(height: 10),
+          const Text(
+            'Gagal memuat event.',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.textDark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            provider.error ?? 'Periksa koneksi internet lalu coba lagi.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await provider.loadEvents(force: true);
+              if (!mounted) return;
+              await _loadStats(force: true);
+            },
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Coba Lagi'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -453,6 +570,122 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
     );
   }
 
+  Widget _buildStatsSection() {
+    if (_loadingStats && _loadedEventsKey == null && _statsError == null) {
+      return _buildStatsLoading();
+    }
+    if (_statsError != null && _eventTickets.isEmpty) {
+      return _buildStatsError();
+    }
+
+    return Column(
+      children: [
+        if (_loadingStats) ...[
+          const LinearProgressIndicator(minHeight: 3),
+          const SizedBox(height: 8),
+        ],
+        if (_statsError != null) ...[
+          _buildStatsWarning(),
+          const SizedBox(height: 10),
+        ],
+        _buildStatsRow(),
+      ],
+    );
+  }
+
+  Widget _buildStatsLoading() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: const Column(
+        children: [
+          LinearProgressIndicator(minHeight: 4),
+          SizedBox(height: 12),
+          Text(
+            'Memuat statistik...',
+            style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsError() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppTheme.redSoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.red.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppTheme.red,
+            size: 32,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _statsError!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textDark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Angka tidak ditampilkan agar tidak dianggap nol.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => _loadStats(force: true),
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Coba Lagi'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsWarning() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.amberSoft,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _statsError!,
+              style: const TextStyle(fontSize: 11.5, color: AppTheme.textDark),
+            ),
+          ),
+          TextButton(
+            onPressed: () => _loadStats(force: true),
+            style: TextButton.styleFrom(minimumSize: const Size(0, 36)),
+            child: const Text('Coba Lagi'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStatsRow() {
     final sold = _eventTickets
         .where((t) => t.status == 'paid' || t.status == 'checked_in')
@@ -491,10 +724,12 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
   Widget _buildStatCard({
     required IconData icon,
     required Color color,
-    required int value,
+    required int? value,
     required String label,
   }) {
-    final text = value >= 1000
+    final text = value == null
+        ? '—'
+        : value >= 1000
         ? '${(value ~/ 1000)}.${(value % 1000).toString().padLeft(3, '0')}'
         : '$value';
 
@@ -551,7 +786,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
             color: const Color(0xFF2563EB),
             title: 'Peserta',
             subtitle: 'Lihat & kelola data peserta',
-            onTap: () => _comingSoon(context, 'Kelola peserta'),
+            onTap: _openParticipants,
           ),
           const Divider(height: 1, indent: 66),
           _buildMenuTile(
@@ -559,7 +794,7 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
             color: AppTheme.accentAmber,
             title: 'Tiket',
             subtitle: 'Kelola tiket & kuota',
-            onTap: () => _comingSoon(context, 'Kelola tiket & kuota'),
+            onTap: _openTickets,
           ),
           const Divider(height: 1, indent: 66),
           _buildMenuTile(
@@ -567,20 +802,45 @@ class _OrganizerDashboardScreenState extends State<OrganizerDashboardScreen> {
             color: AppTheme.accentEmerald,
             title: 'Laporan',
             subtitle: 'Lihat ringkasan event',
-            onTap: () => _comingSoon(context, 'Laporan event'),
+            onTap: _openReports,
           ),
         ],
       ),
     );
   }
 
-  void _comingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature akan hadir di Fase Berikutnya.'),
-        duration: const Duration(seconds: 1),
+  Future<void> _openParticipants() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OrganizerParticipantsScreen(api: widget.api),
       ),
     );
+    if (!mounted) return;
+    await _loadStats(force: true);
+  }
+
+  Future<void> _openTickets() async {
+    final events = context.read<EventProvider>();
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => const OrganizerTicketsScreen()),
+    );
+    if (!mounted) return;
+    await events.loadEvents(force: true);
+    if (!mounted) return;
+    await _loadStats(force: true);
+  }
+
+  Future<void> _openReports() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OrganizerReportsScreen(api: widget.api),
+      ),
+    );
+    if (!mounted) return;
+    await _loadStats(force: true);
   }
 
   Widget _buildMenuTile({

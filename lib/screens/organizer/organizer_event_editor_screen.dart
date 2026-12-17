@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/errors.dart';
 import '../../core/formatters.dart';
+import '../../core/organizer_rules.dart';
 import '../../core/theme.dart';
 import '../../models/event.dart';
 import '../../models/event_draft.dart';
@@ -73,6 +75,12 @@ class _OrganizerEventEditorScreenState
   bool _saving = false;
 
   bool get _isEditing => widget.event != null;
+
+  /// Harga tidak boleh berubah setelah ada tiket terjual karena transaksi
+  /// lama sudah mencatat nominal saat pembelian.
+  bool get _priceLocked => (widget.event?.sold ?? 0) > 0;
+
+  int get _sold => widget.event?.sold ?? 0;
 
   @override
   void initState() {
@@ -259,6 +267,20 @@ class _OrganizerEventEditorScreenState
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
 
+    final auth = context.read<AuthProvider>();
+    final events = context.read<EventProvider>();
+    if (!_isEditing) {
+      final user = auth.user;
+      if (user == null) {
+        setState(() => _formError = 'Sesi login tidak ditemukan.');
+        return;
+      }
+      if (!events.canCreateEvent(user.id)) {
+        setState(() => _formError = organizerEventLimitMessage);
+        return;
+      }
+    }
+
     final titleError = _validateTitle(_titleController.text);
     final descriptionError = _validateDescription(_descriptionController.text);
     final locationError = _validateLocation(_locationController.text);
@@ -284,8 +306,6 @@ class _OrganizerEventEditorScreenState
       return;
     }
 
-    final auth = context.read<AuthProvider>();
-    final events = context.read<EventProvider>();
     final imageService = widget.imageService ?? EventImageService();
 
     setState(() {
@@ -347,11 +367,55 @@ class _OrganizerEventEditorScreenState
     } on EventImageUploadException catch (error) {
       if (uploadedUrl != null) await imageService.deleteImage(uploadedUrl);
       if (mounted) setState(() => _formError = error.message);
-    } catch (_) {
+    } catch (error) {
       if (uploadedUrl != null) await imageService.deleteImage(uploadedUrl);
       if (mounted) {
-        setState(() => _formError = 'Gagal menyimpan event. Coba lagi.');
+        setState(() => _formError = friendlyError(error));
       }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _confirmDelete() async {
+    final event = widget.event;
+    if (event == null || _saving) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Event?'),
+        content: Text(
+          'Event "${event.title}" akan dihapus permanen. '
+          'Tindakan ini tidak dapat dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            key: const ValueKey('event-editor-delete-confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.red),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _saving = true;
+      _formError = null;
+    });
+
+    try {
+      await context.read<EventProvider>().deleteEvent(event.id);
+      if (!mounted) return;
+      Navigator.pop(context, false);
+    } catch (error) {
+      if (mounted) _showMessage(friendlyError(error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -403,6 +467,11 @@ class _OrganizerEventEditorScreenState
     if (quota == null) return 'Kuota tiket harus berupa angka.';
     if (quota < 0) return 'Kuota tiket tidak boleh negatif.';
     if (quota > 1000000) return 'Kuota tiket maksimal 1.000.000.';
+    // 0 berarti tanpa batas, jadi hanya kuota terbatas yang harus muat
+    // tiket yang sudah terjual.
+    if (quota > 0 && quota < _sold) {
+      return 'Kuota tidak boleh kurang dari tiket terjual ($_sold).';
+    }
     return null;
   }
 
@@ -429,6 +498,15 @@ class _OrganizerEventEditorScreenState
       backgroundColor: AppTheme.canvas,
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Event' : 'Buat Event Baru'),
+        actions: [
+          if (_isEditing)
+            IconButton(
+              key: const ValueKey('event-editor-delete'),
+              tooltip: 'Hapus Event',
+              onPressed: _saving ? null : _confirmDelete,
+              icon: const Icon(Icons.delete_outline_rounded),
+            ),
+        ],
       ),
       body: SafeArea(
         child: Center(
@@ -533,9 +611,7 @@ class _OrganizerEventEditorScreenState
                             ? 'Jam mulai'
                             : _formatTime(_startTime!),
                         muted: _startTime == null,
-                        onTap: _saving
-                            ? null
-                            : () => _pickTime(start: true),
+                        onTap: _saving ? null : () => _pickTime(start: true),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -547,9 +623,7 @@ class _OrganizerEventEditorScreenState
                             ? 'Jam selesai'
                             : _formatTime(_endTime!),
                         muted: _endTime == null,
-                        onTap: _saving
-                            ? null
-                            : () => _pickTime(start: false),
+                        onTap: _saving ? null : () => _pickTime(start: false),
                       ),
                     ),
                   ],
@@ -558,10 +632,7 @@ class _OrganizerEventEditorScreenState
                   const SizedBox(height: 6),
                   Text(
                     _timeError!,
-                    style: const TextStyle(
-                      color: AppTheme.red,
-                      fontSize: 12,
-                    ),
+                    style: const TextStyle(color: AppTheme.red, fontSize: 12),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -597,7 +668,7 @@ class _OrganizerEventEditorScreenState
                           TextField(
                             key: const ValueKey('event-editor-price'),
                             controller: _priceController,
-                            enabled: !_saving,
+                            enabled: !_saving && !_priceLocked,
                             keyboardType: TextInputType.number,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
@@ -648,6 +719,13 @@ class _OrganizerEventEditorScreenState
                   ],
                 ),
                 const SizedBox(height: 8),
+                if (_priceLocked) ...[
+                  const Text(
+                    'Harga tidak bisa diubah setelah ada tiket terjual.',
+                    style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                  ),
+                  const SizedBox(height: 4),
+                ],
                 const Text(
                   'Isi 0 pada kuota bila tiket tidak dibatasi.',
                   style: TextStyle(fontSize: 12, color: AppTheme.muted),
@@ -791,9 +869,7 @@ class _OrganizerEventEditorScreenState
               onPressed: _saving ? null : _choosePhoto,
               icon: const Icon(Icons.photo_library_rounded, size: 18),
               label: Text(_hasImage ? 'Ganti Poster' : 'Pilih Poster'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 48),
-              ),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
             ),
             if (_hasImage)
               TextButton.icon(
@@ -867,9 +943,8 @@ class _OrganizerEventEditorScreenState
   }
 
   static (TimeOfDay?, TimeOfDay?) _parseTimeRange(String value) {
-    final match = RegExp(
-      r'^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$',
-    ).firstMatch(value.trim());
+    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$')
+        .firstMatch(value.trim());
     if (match == null) return (null, null);
 
     final startHour = int.tryParse(match.group(1)!);

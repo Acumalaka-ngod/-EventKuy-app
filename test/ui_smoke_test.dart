@@ -24,6 +24,13 @@ const _sizes = [
   Size(1400, 900), // Desktop
 ];
 
+const _organizerUser = AppUser(
+  id: 'a14d6633-bdd9-4af6-a012-cda59d8cc9fa',
+  name: 'Organizer Demo',
+  email: 'eventkuy.organizer@gmail.com',
+  role: 'organizer',
+);
+
 Future<EventProvider> _loadedEventProvider(WidgetTester tester) async {
   final provider = EventProvider(api: MockApiService());
   await tester.runAsync(() => provider.loadEvents());
@@ -285,7 +292,11 @@ void main() {
         final events = await _loadedEventProvider(tester);
 
         await tester.pumpWidget(
-          _wrap(child: const OrganizerDashboardScreen(), events: events),
+          _wrap(
+            child: const OrganizerDashboardScreen(),
+            events: events,
+            auth: AuthProvider(initialUser: _organizerUser),
+          ),
         );
         await tester.pump();
 

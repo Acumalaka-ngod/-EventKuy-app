@@ -32,6 +32,34 @@ class EventDraft {
   final List<String> imageUrls;
   final List<String> tags;
 
+  EventDraft copyWith({
+    String? title,
+    String? description,
+    DateTime? date,
+    String? location,
+    int? price,
+    int? quota,
+    String? category,
+    String? timeRange,
+    String? imageUrl,
+    List<String>? imageUrls,
+    List<String>? tags,
+  }) {
+    return EventDraft(
+      title: title ?? this.title,
+      description: description ?? this.description,
+      date: date ?? this.date,
+      location: location ?? this.location,
+      price: price ?? this.price,
+      quota: quota ?? this.quota,
+      category: category ?? this.category,
+      timeRange: timeRange ?? this.timeRange,
+      imageUrl: imageUrl ?? this.imageUrl,
+      imageUrls: imageUrls ?? this.imageUrls,
+      tags: tags ?? this.tags,
+    );
+  }
+
   factory EventDraft.fromEvent(Event event) {
     return EventDraft(
       title: event.title,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/errors.dart';
+import '../core/organizer_rules.dart';
 import '../models/event.dart';
 import '../models/event_draft.dart';
 import '../services/api_service.dart';
@@ -46,6 +47,12 @@ class EventProvider extends ChangeNotifier {
     }
     return list;
   }
+
+  /// Seluruh event tanpa filter pencarian/kategori.
+  ///
+  /// Dipakai dashboard organizer: filter milik pembeli tidak boleh
+  /// menyembunyikan event yang sedang dikelola.
+  List<Event> get allEvents => List.unmodifiable(_events);
 
   List<Event> get nearby => _events.take(4).toList();
 
@@ -94,18 +101,14 @@ class EventProvider extends ChangeNotifier {
   /// Daftar lokal langsung diperbarui supaya dashboard dan halaman detail
   /// tidak perlu menunggu fetch ulang. Pemanggil tetap boleh memanggil
   /// [loadEvents] dengan `force: true` untuk rekonsiliasi.
-  Future<Event> saveEvent({
-    String? eventId,
-    required EventDraft draft,
-  }) async {
+  Future<Event> saveEvent({String? eventId, required EventDraft draft}) async {
     final saved = eventId == null
         ? await _api.createEvent(draft)
         : await _api.updateEvent(eventId, draft);
 
     final index = _events.indexWhere((event) => event.id == saved.id);
     if (index == -1) {
-      _events = [..._events, saved]
-        ..sort((a, b) => a.date.compareTo(b.date));
+      _events = [..._events, saved]..sort((a, b) => a.date.compareTo(b.date));
     } else {
       final updated = [..._events];
       // `sold` dihitung backend lewat view event_stock; pertahankan nilai
@@ -117,6 +120,31 @@ class EventProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     return saved;
+  }
+
+  /// Hapus event milik organizer yang sedang login.
+  ///
+  /// Daftar lokal langsung diperbarui supaya slot pembuatan event kembali
+  /// tersedia tanpa menunggu fetch ulang.
+  Future<void> deleteEvent(String eventId) async {
+    await _api.deleteEvent(eventId);
+    _events = _events.where((event) => event.id != eventId).toList();
+    _error = null;
+    notifyListeners();
+  }
+
+  /// Jumlah event yang masih dimiliki [userId], termasuk event yang sudah
+  /// selesai selama belum dihapus.
+  int ownedEventCount(String? userId) {
+    if (userId == null) return 0;
+    return _events.where((event) => event.organizerId == userId).length;
+  }
+
+  /// Organizer hanya boleh membuat event baru selama jumlah event miliknya
+  /// belum mencapai batas.
+  bool canCreateEvent(String? userId) {
+    if (userId == null) return false;
+    return ownedEventCount(userId) < maxEventsPerOrganizer;
   }
 
   /// Kurangi sisa stok secara optimistis tepat setelah checkout berhasil.
@@ -148,6 +176,15 @@ class EventProvider extends ChangeNotifier {
 
   void setCategory(String c) {
     _category = c;
+    notifyListeners();
+  }
+
+  /// Kembalikan filter ke kondisi awal, misalnya saat logout agar pencarian
+  /// pembeli tidak terbawa ke sesi organizer berikutnya.
+  void resetFilters() {
+    if (_query.isEmpty && _category == 'Semua') return;
+    _query = '';
+    _category = 'Semua';
     notifyListeners();
   }
 }
