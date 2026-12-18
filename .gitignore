@@ -10,6 +10,26 @@ supabase.release.json
 *.iml
 .idea/
 *.log
+.gradle/
+.kotlin/
+coverage/
+
+# Editor lokal (kecuali konfigurasi launch yang dipakai bersama)
+.vscode/*
+!.vscode/launch.json
+
+# Rahasia / konfigurasi lokal tambahan (jangan pernah di-commit)
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+**/key.properties
+**/google-services.json
+**/GoogleService-Info.plist
 
 # Android
 android/local.properties
@@ -51,6 +71,8 @@ windows/flutter/generated_plugins.cmake
 
 # Berkas rilis untuk audit/upload (ukuran besar, jangan di-commit)
 release/
+*.apk
+*.aab
 .DS_Store
 Thumbs.db
 # Metadata lokal Supabase CLI (project ref, dsb).
