@@ -17,6 +17,7 @@ import 'providers/notification_provider.dart';
 import 'providers/ticket_provider.dart';
 import 'screens/setup/setup_required_screen.dart';
 import 'screens/splash/splash_screen.dart';
+import 'services/crash_reporting_service.dart';
 import 'services/push_messaging_service.dart';
 import 'widgets/deep_link_host.dart';
 
@@ -34,6 +35,7 @@ Future<void> main() async {
 
   final firebaseReady = await _initializeFirebase();
   if (firebaseReady) {
+    await initializeCrashReporting();
     await FirebasePushMessagingService.instance.initialize();
   }
 

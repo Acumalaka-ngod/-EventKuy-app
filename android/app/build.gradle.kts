@@ -11,6 +11,9 @@ plugins {
 // tetap bisa berjalan (Firebase akan dilewati saat runtime).
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    // Plugin Crashlytics mengunggah mapping file dan simbol native saat build
+    // release. Hanya diterapkan bila konfigurasi Firebase tersedia.
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 // Kunci upload rilis. File ini di-gitignore, jadi build tanpa kunci tetap

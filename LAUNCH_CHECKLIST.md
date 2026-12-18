@@ -75,6 +75,12 @@ Jangan jalankan: `storage.sql`, `account_deletion.sql`,
       `android/key.properties`, keystore, dan `release/` tidak masuk git
       (diverifikasi 17 Des 2026)
 - [x] Email akun E2E organizer tidak ada di dalam AAB
+- [x] Crash monitoring Firebase Crashlytics (`firebase_crashlytics` 4.3.10):
+      error Flutter (`FlutterError.onError`) dan error platform
+      (`PlatformDispatcher.onError`) dilaporkan sebagai fatal; collection
+      aktif di build release, nonaktif di debug
+- [ ] Verifikasi laporan crash test muncul di Firebase Crashlytics Console
+      dari build release/internal testing (perlu perangkat)
 
 ## 5. Build
 
@@ -110,7 +116,8 @@ Jangan jalankan: `storage.sql`, `account_deletion.sql`,
 - [ ] Isi App access — akun demo reviewer (email/password) karena aplikasi butuh login
 - [ ] Isi store listing: judul, deskripsi pendek/panjang, ikon 512, feature graphic,
       screenshot (aset di `store/`)
-- [ ] Isi Data safety form
+- [ ] Isi Data safety form (termasuk Crash logs + Diagnostics karena
+      Crashlytics; data dikirim otomatis, tidak dibagikan untuk iklan)
 - [ ] Isi Content rating questionnaire
 - [ ] Tambahkan privacy policy URL + account deletion URL
 - [ ] Pastikan syarat closed testing terpenuhi (jumlah tester dan durasi di akun Anda)
@@ -135,4 +142,7 @@ Jangan jalankan: `storage.sql`, `account_deletion.sql`,
   Play App Signing).
 - Belum diuji di perangkat: alur live organizer (poster, kuota, Peserta, Laporan)
   dan scan QR kamera.
-- Tidak ada crash monitoring (hanya vitals Play Console).
+- Crash monitoring Firebase Crashlytics sudah ditambahkan di kode; laporan
+  crash belum diverifikasi muncul di console karena belum diuji di perangkat.
+- Kebijakan privasi (web + ringkasan in-app) sudah diperbarui menyebut
+  Crashlytics; versi web perlu di-push ke GitHub agar URL publik ikut berubah.

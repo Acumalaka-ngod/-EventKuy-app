@@ -61,7 +61,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Terakhir diperbarui: 27 November 2026 · Berlaku untuk '
+                  'Terakhir diperbarui: 18 Desember 2026 · Berlaku untuk '
                   'aplikasi Android EventKuy (com.eventkuy.app)',
                   style: TextStyle(
                     fontSize: 12,
@@ -74,9 +74,12 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   title: 'Data yang kami kumpulkan',
                   body:
                       'Nama, email, nomor telepon, foto profil (opsional), '
-                      'riwayat pembelian tiket, serta token perangkat untuk '
-                      'notifikasi. Data diambil dari yang kamu isi saat '
-                      'mendaftar, membeli tiket, dan mengedit profil.',
+                      'riwayat pembelian tiket, token perangkat untuk '
+                      'notifikasi, serta laporan crash dan diagnostik '
+                      'perangkat (model, versi Android, versi aplikasi) saat '
+                      'terjadi error. Data diambil dari yang kamu isi saat '
+                      'mendaftar, membeli tiket, mengedit profil, atau dari '
+                      'laporan error otomatis.',
                 ),
                 _Section(
                   title: 'Cara kami menyimpan data',
@@ -89,8 +92,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   title: 'Berbagi data',
                   body:
                       'Kami tidak menjual data pribadi ke pihak ketiga. '
-                      'Supabase dan Firebase hanya memproses data sebagai '
-                      'penyedia layanan atas nama EventKuy.',
+                      'Supabase, Firebase Cloud Messaging, dan Firebase '
+                      'Crashlytics hanya memproses data sebagai penyedia '
+                      'layanan atas nama EventKuy.',
                 ),
                 _Section(
                   title: 'Usia pengguna',

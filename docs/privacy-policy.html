@@ -33,7 +33,7 @@
 <body>
 
   <h1>Kebijakan Privasi EventKuy</h1>
-  <p class="meta">Terakhir diperbarui: 27 November 2026 · Berlaku untuk aplikasi Android EventKuy (com.eventkuy.app)</p>
+  <p class="meta">Terakhir diperbarui: 18 Desember 2026 · Berlaku untuk aplikasi Android EventKuy (com.eventkuy.app)</p>
 
   <p>EventKuy adalah aplikasi penemuan event dan pembelian tiket. Kebijakan ini
     menjelaskan data apa yang kami kumpulkan, mengapa, bagaimana kami
@@ -71,6 +71,11 @@
       <td>Perangkat</td>
       <td>Token Firebase Cloud Messaging untuk mengirim notifikasi</td>
       <td>Saat aplikasi pertama kali dijalankan</td>
+    </tr>
+    <tr>
+      <td>Diagnostik</td>
+      <td>Laporan crash (stack trace dan jenis error), model perangkat, versi Android, versi aplikasi, dan pengenal instalasi Firebase</td>
+      <td>Otomatis saat aplikasi crash atau mengalami error yang tidak tertangani</td>
     </tr>
   </table>
 
@@ -114,6 +119,7 @@
     <li>Memvalidasi tiket saat check-in di lokasi event</li>
     <li>Mengirim notifikasi transaksi dan pengingat event</li>
     <li>Menyimpan preferensi favorit</li>
+    <li>Memantau crash dan meningkatkan keandalan aplikasi</li>
     <li>Mencegah penyalahgunaan, seperti percobaan masuk berulang</li>
   </ul>
   <p>Kami tidak menjual data pribadi, tidak membagikannya untuk iklan pihak
@@ -125,6 +131,7 @@
   <ul>
     <li><strong>Supabase</strong> — basis data PostgreSQL, autentikasi, dan penyimpanan berkas</li>
     <li><strong>Google Firebase Cloud Messaging</strong> — pengiriman notifikasi push</li>
+    <li><strong>Google Firebase Crashlytics</strong> — laporan crash dan diagnostik perangkat untuk memperbaiki bug</li>
     <li><strong>Google Sign-In</strong> — hanya bila kamu memilih masuk dengan Google</li>
   </ul>
   <p>Data dapat diproses di pusat data di luar Indonesia. Pemrosesan tetap
@@ -151,6 +158,7 @@
   <ul>
     <li><strong>Data akun</strong> disimpan selama akun aktif.</li>
     <li><strong>Data akun</strong> dihapus atau dianonimkan paling lambat 30 hari setelah permintaan penghapusan diverifikasi.</li>
+    <li><strong>Laporan crash</strong> di Firebase Crashlytics disimpan paling lama 90 hari sesuai konfigurasi retensi penyedia.</li>
     <li><strong>Riwayat transaksi dan tiket</strong> tetap disimpan setelah penghapusan akun, namun sudah dilepaskan dari identitasmu (nama, email, dan nomor telepon dihapus). Data ini diperlukan untuk laporan penjualan penyelenggara event dan pencegahan penyalahgunaan tiket.</li>
   </ul>
 
@@ -191,7 +199,7 @@
   <p>Pertanyaan, permintaan data, atau keluhan dapat dikirim ke:</p>
   <p>Email: <a href="mailto:eventkuy.support@gmail.com">eventkuy.support@gmail.com</a></p>
 
-  <footer>EventKuy · Kebijakan Privasi · 27 November 2026</footer>
+  <footer>EventKuy · Kebijakan Privasi · 18 Desember 2026</footer>
 
 </body>
 </html>
