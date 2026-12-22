@@ -330,11 +330,9 @@ masih menunggu tindakan manual.
 
 1. `supabase/organizer_reporting.sql` sudah diterapkan di live (17 Desember 2026):
    RPC `organizer_transactions()` aktif dan index `transactions_event_id_idx`
-   ada. Yang masih manual: jalankan `supabase/organizer_single_event.sql` di
-   Supabase Dashboard → SQL Editor untuk mengaktifkan batas satu event per
-   organizer (unique index + trigger + grant hapus), lalu verifikasi read-only
-   (probe `DELETE` id yang tidak ada = 204 dan index ada; detail di
-   `supabase/RUN_ORDER.md`).
+   ada. `supabase/organizer_single_event.sql` juga sudah diterapkan di project
+   live (status per 22 Desember 2026): batas satu event per organizer aktif
+   (unique index + trigger + grant hapus). Detail di `supabase/RUN_ORDER.md`.
 2. Uji live dengan akun organizer: buat/ubah event dan unggah poster, atur kuota,
    buka Peserta/Laporan dengan data nyata, lalu scan QR dari perangkat.
    Semua alur tersebut baru terverifikasi lewat widget test dan mock, belum E2E
@@ -559,18 +557,18 @@ Spec: `SPEC-organizer-single-event.md` · Plan: bagian "Plan: Batas Satu Event p
 ## Task S3 — Database, Dokumentasi & Verifikasi
 - [x] Task S3.1: `supabase/organizer_single_event.sql` (index unik parsial, grant delete, guard insert)
 - [x] Task S3.2: Update `supabase/RUN_ORDER.md`, `README.md`, `LAUNCH_CHECKLIST.md`, catatan usang todo
-- [x] Task S3.3: `flutter analyze` bersih + `flutter test` penuh lulus (338 test)
-- [ ] Task S3.4: User menjalankan SQL di Supabase SQL Editor; verifikasi read-only
+- [x] Task S3.3: `flutter analyze` bersih + `flutter test` penuh lulus (340 test per 22 Desember 2026)
+- [x] Task S3.4: User menjalankan SQL di Supabase SQL Editor — `organizer_single_event.sql` sudah diterapkan di project live (22 Desember 2026); daftar verifikasi read-only ada di `supabase/RUN_ORDER.md`
 
 ### Checkpoint S3
 - [x] Definition of Done kode lulus
 - [x] Dokumentasi akurat
-- [x] Status migrasi live dicatat (belum diterapkan)
+- [x] Status migrasi live dicatat (sudah diterapkan 22 Desember 2026)
 
 ## Definition of Done Fitur
-- [x] Organizer dengan >=1 event tidak bisa membuat event baru dari UI, provider, dan lapisan database (migrasi siap; penerapan live = S3.4)
+- [x] Organizer dengan >=1 event tidak bisa membuat event baru dari UI, provider, dan lapisan database (migrasi sudah diterapkan di live 22 Desember 2026)
 - [x] Baca & ubah event tetap berjalan
 - [x] Hapus event tanpa tiket berhasil; event bertiket tetap diblokir
 - [x] Setelah hapus, organizer bisa membuat event lagi
-- [x] `flutter analyze` bersih dan seluruh `flutter test` lulus (338 test)
+- [x] `flutter analyze` bersih dan seluruh `flutter test` lulus (340 test per 22 Desember 2026)
 - [x] Tidak ada file sensitif (`supabase.local.json`, `supabase.release.json`) ikut berubah

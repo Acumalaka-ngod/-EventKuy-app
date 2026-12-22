@@ -27,12 +27,14 @@ yang ditandai DEPRECATED. Jalankan lewat **Supabase Dashboard → SQL Editor**
 `organizer_reporting.sql`; tanpa file ini organizer masih bisa membuat lebih
 dari satu event lewat REST dan tombol hapus event belum berizin.
 
-Status project live per 17 Desember 2026: `security_hardening.sql` dan
-`organizer_reporting.sql` sudah diterapkan; RPC `organizer_transactions()`
-mengembalikan HTTP 200. `organizer_single_event.sql` **belum diterapkan** —
-jalankan manual di SQL Editor, lalu verifikasi read-only (probe `DELETE` id
-yang tidak ada harus 204, bukan 403, dan index `events_one_per_organizer_idx`
-ada).
+Status project live per 22 Desember 2026: seluruh migrasi wajib sudah
+diterapkan — `security_hardening.sql`, `organizer_reporting.sql` (RPC
+`organizer_transactions()` mengembalikan HTTP 200), dan
+`organizer_single_event.sql` sebagai migrasi terakhir (batas satu event per
+organizer aktif: index `events_one_per_organizer_idx`, trigger
+`guard_event_write`, grant `DELETE` untuk `authenticated`). Tidak ada migrasi
+manual yang tertunda. `push_webhook.sql` tetap opsional dan hanya perlu
+dijalankan bila webhook push otomatis dipakai.
 
 ## Jangan dijalankan (sudah digantikan `security_hardening.sql`)
 

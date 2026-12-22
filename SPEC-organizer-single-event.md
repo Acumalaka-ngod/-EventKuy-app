@@ -1,8 +1,8 @@
 # Spec: Batas Satu Event per Organizer
 
-Status: **Disetujui & diimplementasikan** (17 Desember 2026) — kode + test
-lulus; migrasi `supabase/organizer_single_event.sql` menunggu dijalankan manual
-oleh user di Supabase SQL Editor.
+Status: **Disetujui, diimplementasikan & diterapkan** (17 Desember 2026) — kode + test
+lulus; migrasi `supabase/organizer_single_event.sql` sudah diterapkan di project
+live (status per 22 Desember 2026).
 
 Keputusan yang disetujui user (rekomendasi spec):
 

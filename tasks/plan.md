@@ -873,8 +873,8 @@ setelahnya.
 ## Phase S3 — Database, Dokumentasi & Verifikasi
 - [x] Task S3.1: `supabase/organizer_single_event.sql` — unique partial index `events_one_per_organizer_idx`, `grant delete on table public.events to authenticated`, update `guard_event_write` (tolak INSERT kedua).
 - [x] Task S3.2: Perbarui `supabase/RUN_ORDER.md` (#13), `README.md`, `LAUNCH_CHECKLIST.md`, dan catatan usang di `tasks/todo.md`.
-- [x] Task S3.3: `flutter analyze` bersih dan seluruh `flutter test` lulus (338 test).
-- [ ] Task S3.4: (Manual user) jalankan `supabase/organizer_single_event.sql` di Supabase SQL Editor; verifikasi read-only probe DELETE 204 dan index ada.
+- [x] Task S3.3: `flutter analyze` bersih dan seluruh `flutter test` lulus (340 test per 22 Desember 2026).
+- [x] Task S3.4: (Manual user) `supabase/organizer_single_event.sql` sudah diterapkan di project live (22 Desember 2026); daftar verifikasi read-only ada di `supabase/RUN_ORDER.md`.
 
 ## Risiko
 | Risiko | Mitigasi |

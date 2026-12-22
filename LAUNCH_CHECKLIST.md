@@ -1,6 +1,6 @@
 # EventKuy — Launch Checklist
 
-Status per 17 Desember 2026. Centang item setelah benar-benar dijalankan.
+Status per 22 Desember 2026. Centang item setelah benar-benar dijalankan.
 
 ## 1. Ikon & aset visual
 
@@ -12,38 +12,44 @@ Status per 17 Desember 2026. Centang item setelah benar-benar dijalankan.
 - [x] Feature graphic 1024×500 → `store/feature-graphic-1024x500.png`
 - [x] Screenshot aplikasi — 7 file di `store/` lolos `store/check-screenshots.ps1`
       (rasio 2,12–2,13, di luar 9:16/16:9; tidak dapat promo large-format)
-- [x] Privacy policy & delete account di-host publik (GitHub Pages, diverifikasi
-      17 Des 2026): https://acumalaka-ngod.github.io/-EventKuy-app/privacy-policy.html
-      dan https://acumalaka-ngod.github.io/-EventKuy-app/delete-account.html
-      (isi sama dengan `docs/privacy-policy.html` dan `docs/delete-account.html`).
+- [x] Privacy policy & delete account di-host publik (GitHub Pages): diperbarui
+      18 Des 2026 dengan bagian Crashlytics, diverifikasi live 22 Des 2026 —
+      https://acumalaka-ngod.github.io/-EventKuy-app/privacy-policy.html dan
+      https://acumalaka-ngod.github.io/-EventKuy-app/delete-account.html
+      (keduanya HTTP 200; isi sama dengan `docs/privacy-policy.html` dan
+      `docs/delete-account.html`).
 - [ ] Privacy policy URL + account deletion URL dimasukkan ke Play Console.
 
 ## 2. Supabase
 
-Status project live per 17 Desember 2026: migrasi yang dibutuhkan aplikasi
-sebelumnya sudah diterapkan; `organizer_reporting.sql` aktif dan RPC
-`organizer_transactions()` mengembalikan HTTP 200. `organizer_single_event.sql`
-**belum diterapkan** — jalankan manual di SQL Editor lalu verifikasi read-only
-(probe `DELETE` id yang tidak ada = 204, index `events_one_per_organizer_idx`
-ada). Checklist di bawah adalah urutan untuk database baru; detail ada di
-`supabase/RUN_ORDER.md`.
+Status project live per 22 Desember 2026: seluruh migrasi wajib sudah
+diterapkan, termasuk `organizer_reporting.sql` (RPC `organizer_transactions()`
+mengembalikan HTTP 200) dan `organizer_single_event.sql` sebagai migrasi
+terakhir (batas satu event per organizer aktif). Daftar di bawah adalah urutan
+yang sudah diterapkan di project live dan dipakai ulang untuk database baru;
+detail ada di `supabase/RUN_ORDER.md`.
 
-- [ ] `schema.sql`
-- [ ] `p2_event_content.sql`
-- [ ] `p2_notifications.sql`
-- [ ] `p2_checkout_buyer.sql`
-- [ ] `qty_voucher_stock.sql`
-- [ ] `notification_generation.sql`
-- [ ] `push_webhook.sql` (opsional, hanya kalau Edge Function `send-push` sudah deploy)
-- [ ] `avatars.sql`
-- [ ] `realtime_tickets.sql`
-- [ ] `seed.sql` (voucher `EVENTKUY`, `DISKON10`, 7 event demo)
-- [ ] `security_hardening.sql` — versi final RPC/RLS/pembayaran
-- [ ] `organizer_reporting.sql` — RPC `organizer_transactions()` untuk layar
+- [x] `schema.sql`
+- [x] `p2_event_content.sql`
+- [x] `p2_notifications.sql`
+- [x] `p2_checkout_buyer.sql`
+- [x] `qty_voucher_stock.sql`
+- [x] `notification_generation.sql`
+- [ ] `push_webhook.sql` (opsional, hanya kalau Edge Function `send-push` dipakai
+      untuk push otomatis via webhook)
+- [x] `avatars.sql`
+- [x] `realtime_tickets.sql`
+- [x] `seed.sql` (voucher `EVENTKUY`, `DISKON10`, 7 event demo)
+- [x] `security_hardening.sql` — versi final RPC/RLS/pembayaran
+- [x] `organizer_reporting.sql` — RPC `organizer_transactions()` untuk layar
       Peserta dan Laporan organizer
-- [ ] `organizer_single_event.sql` — **terakhir**; batas satu event per
+- [x] `organizer_single_event.sql` — **terakhir**; batas satu event per
       organizer (unique index + trigger + grant hapus event tanpa tiket)
-- [ ] Reload schema cache (Project Settings → API → Reload)
+- [ ] Verifikasi read-only pasca-migrasi `organizer_single_event.sql`:
+      probe `DELETE` id yang tidak ada = 204 (bukan 403) dan index
+      `events_one_per_organizer_idx` ada — catat hasilnya di sini.
+- [ ] Reload schema cache (Project Settings → API → Reload) setelah migrasi
+      terakhir — pastikan sudah dilakukan.
 - [ ] Rate limit di Authentication → Rate Limits (lihat saran di `RUN_ORDER.md`)
 
 Jangan jalankan: `storage.sql`, `account_deletion.sql`,
@@ -80,16 +86,18 @@ Jangan jalankan: `storage.sql`, `account_deletion.sql`,
       (`PlatformDispatcher.onError`) dilaporkan sebagai fatal; collection
       aktif di build release, nonaktif di debug
 - [ ] Verifikasi laporan crash test muncul di Firebase Crashlytics Console
-      dari build release/internal testing (perlu perangkat)
+      dari build release/internal testing (perlu perangkat + login Firebase)
 
 ## 5. Build
 
-- [x] `flutter analyze` — bersih (17 Des 2026)
-- [x] `flutter test` — 338/338 lulus
+- [x] `flutter analyze` — bersih
+- [x] `flutter test` — 340/340 lulus
 - [x] `flutter build appbundle --release --dart-define-from-file=supabase.release.json`
       (tanpa `--obfuscate`; opsional)
-- [x] AAB ada di `release/EventKuy-1.0.1-build4-release.aab` dan
-      `build/app/outputs/bundle/release/app-release.aab` (75,8 MB)
+- [x] AAB build 4 di-rebuild dari commit `c8a500a` (21 Des 2026) dan disalin ke
+      `release/EventKuy-1.0.1-build4-release.aab` — 75.972.166 byte (±72,5 MB),
+      SHA-256 `9E476F9EE6EA4ACA6D555574C0828C66FE1154BC7C5400E7C7FB9CB334464B27`;
+      checksum ada di `release/SHA256SUMS.txt`
 - [x] AAB ditandatangani keystore release (`CN=EventKuy`, SHA-256
       `F8:7A:…:D0:96`, sama dengan build3; `jarsigner -verify` = `jar verified`)
 - [x] `versionName` = `1.0.1`, `versionCode` = `4`, `minSdk` = 24,
@@ -98,30 +106,39 @@ Jangan jalankan: `storage.sql`, `account_deletion.sql`,
       `GOOGLE_WEB_CLIENT_ID` (gitignored)
 - [x] 16 KB page size — Flutter 3.47.9 mendukung
 - [ ] Cek `versionCode` 4 belum dipakai di Play Console; kalau sudah, rebuild `1.0.1+5`
-- [ ] Daftarkan SHA-1 upload
-      `7F:96:A7:9E:B1:71:E3:5D:F6:5C:11:38:40:6B:0B:73:EB:AC:D7:16` di
-      Firebase/Google Cloud agar Google Sign-In build release lokal tidak gagal
-      (`ApiException: 10`). `android/app/google-services.json` saat ini hanya memuat
-      SHA-1 debug `76:D6:…` dan hash `47:F9:…` — pastikan `47:F9:…` adalah
-      Play App Signing.
+- [x] SHA-1 upload `7F:96:A7:9E:B1:71:E3:5D:F6:5C:11:38:40:6B:0B:73:EB:AC:D7:16`
+      dan Play App Signing `B3:A0:00:B5:2D:1D:34:19:22:16:9E:F6:67:68:9E:E7:40:AE:9B:9E`
+      sudah terdaftar di `android/app/google-services.json` (lokal, gitignored)
+      bersama SHA-1 debug `76:D6:…` dan `47:F9:…`
 - [ ] Opsional: build ulang dengan `--obfuscate --split-debug-info=build/symbols`
       lalu simpan `build/symbols` untuk membaca stack trace ter-obfuscate
 
 ## 6. Play Console
 
-- [ ] Upload AAB `1.0.1+4` → Internal testing
-- [ ] Aktifkan Play App Signing; catat SHA-1 sertifikat App Signing
+- [ ] Upload AAB `1.0.1+4` → Internal testing (artefak siap di
+      `release/EventKuy-1.0.1-build4-release.aab`)
+- [x] Play App Signing aktif — sertifikat App Signing SHA-1
+      `B3:A0:00:B5:2D:1D:34:19:22:16:9E:F6:67:68:9E:E7:40:AE:9B:9E`
 - [ ] Uji di perangkat: login Google, daftar, cari event, checkout, e-tiket,
-      scan QR kamera, buat event + upload poster, atur kuota, Peserta, Laporan
+      scan QR kamera, buat event + upload poster, atur kuota, Peserta, Laporan.
+      Yang sudah: APK release 1.0.1+4 terpasang di Realme RMX3371 (Android 14),
+      launch tanpa crash/ANR, dan stress test read-only lulus (lihat bagian 8).
+      Belum: scan QR kamera dan alur organizer live dengan data nyata.
 - [ ] Isi App access — akun demo reviewer (email/password) karena aplikasi butuh login
 - [ ] Isi store listing: judul, deskripsi pendek/panjang, ikon 512, feature graphic,
       screenshot (aset di `store/`)
 - [ ] Isi Data safety form (termasuk Crash logs + Diagnostics karena
       Crashlytics; data dikirim otomatis, tidak dibagikan untuk iklan)
 - [ ] Isi Content rating questionnaire
-- [ ] Tambahkan privacy policy URL + account deletion URL
-- [ ] Pastikan syarat closed testing terpenuhi (jumlah tester dan durasi di akun Anda)
-- [ ] Release notes: sebutkan **pembayaran masih mode simulasi**
+- [ ] Tambahkan privacy policy URL + account deletion URL (lihat bagian 1)
+- [x] Syarat closed testing terpenuhi — ≥12 penguji selama 14 hari
+      (konfirmasi pemilik akun, 22 Des 2026); masukan tester sudah
+      ditindaklanjuti lewat perbaikan di aplikasi
+- [ ] Kirim formulir "Mengajukan permohonan akses ke produksi" — draf jawaban
+      di `docs/play-production-access.md`; lengkapi angka `[X]`/`[Y]` dari
+      Play Console → Testing → Closed testing sebelum dikirim
+- [ ] Release notes: sebutkan **pembayaran masih mode simulasi** (draf di
+      `docs/play-production-access.md`)
 - [ ] Review release → Start rollout
 
 ## 7. Catatan pembayaran
@@ -133,16 +150,49 @@ Jangan jalankan: `storage.sql`, `account_deletion.sql`,
 - [ ] Saat beralih ke Midtrans: set `payment_mode = 'live'`, deploy webhook,
       verifikasi signature, lalu uji `confirm_payment` / `fail_payment`
 
-## 8. Catatan audit 17 Desember 2026
+## 8. Stress test perangkat (21 Des 2026)
 
-- Blocker: `versionCode` 4 belum dicek; syarat closed testing belum diverifikasi;
-  App access reviewer belum diisi.
-- Risiko tinggi: SHA-1 upload release belum terdaftar di `google-services.json`
-  (Google Sign-In build lokal gagal; build dari Play bergantung pada SHA-1
-  Play App Signing).
-- Belum diuji di perangkat: alur live organizer (poster, kuota, Peserta, Laporan)
-  dan scan QR kamera.
-- Crash monitoring Firebase Crashlytics sudah ditambahkan di kode; laporan
-  crash belum diverifikasi muncul di console karena belum diuji di perangkat.
-- Kebijakan privasi (web + ringkasan in-app) sudah diperbarui menyebut
-  Crashlytics; versi web perlu di-push ke GitHub agar URL publik ikut berubah.
+- [x] Integration test read-only ditambahkan:
+      `integration_test/stress_read_only_test.dart` + `test_driver/integration_test.dart`
+      (commit `c8a500a`, dev dependency `integration_test`). Skenario tidak
+      melakukan checkout, create, delete, atau favorit ke Supabase produksi.
+- [x] Dijalankan di **Realme RMX3371 (Android 14)** memakai build `1.0.1+4`:
+      15 iterasi, 75 pindah tab, 15 refresh Beranda, 15 detail event dibuka &
+      ditutup, 30 scroll, **0 exception**, 0 kegagalan, durasi 106 detik.
+- [x] Memori: PSS 133–279 MB (rata-rata ±240 MB, 34 sampel, akhir 252 MB);
+      tidak ada OOM.
+- [x] Logcat: tidak ada `FATAL EXCEPTION` / ANR untuk `com.eventkuy.app`;
+      hanya log StrictMode internal Firebase pada mode profile.
+- [x] APK release `1.0.1+4` terpasang dan launch tanpa crash/ANR di Realme
+      (`versionName=1.0.1`, `versionCode=4`).
+- Catatan: build Play lama `1.0.0+3` di-uninstall dari HP karena memakai Play
+  App Signing dan tidak bisa ditimpa APK lokal; data lokal aplikasi lama ikut
+  terhapus.
+
+## 9. Catatan audit — diperbarui 22 Desember 2026
+
+Sudah selesai sejak audit 17 Des 2026:
+
+- `flutter test` naik dari 338 menjadi **340/340 lulus**; `flutter analyze` bersih.
+- `organizer_single_event.sql` sudah diterapkan; tidak ada migrasi manual tertunda.
+- SHA-1 upload + Play App Signing sudah terdaftar di `google-services.json`
+  lokal dan Play App Signing aktif.
+- Kebijakan privasi web sudah memuat bagian Crashlytics dan terverifikasi live.
+- AAB build 4 di-rebuild dari `c8a500a` dan checksum diperbarui.
+- Syarat closed testing (≥12 penguji, 14 hari) terpenuhi menurut pemilik akun;
+  masukan tester sudah ditindaklanjuti.
+- Stress test read-only di perangkat lulus (lihat bagian 8).
+
+Blocker / pekerjaan tersisa:
+
+- Upload AAB `1.0.1+4` ke Play Console dan cek `versionCode` 4 belum terpakai.
+- Isi App access (akun demo reviewer), Data safety, Content rating, store
+  listing, privacy/delete URL, dan kirim formulir permohonan akses produksi.
+- Verifikasi laporan crash test di Firebase Crashlytics Console.
+- Uji di perangkat: scan QR kamera dan alur organizer live (poster, kuota,
+  Peserta, Laporan) dengan data nyata.
+- `tool/verify-supabase.ps1` dan `tool/verify-e2e.ps1` belum dijalankan;
+  rate limit server di Authentication → Rate Limits belum dikonfirmasi.
+- Pastikan plan Supabase (daily backup hanya Pro+; Free perlu dump terjadwal
+  `supabase db dump`/`pg_dump`).
+- Pembayaran masih mode simulasi — wajib disebut di release notes.
