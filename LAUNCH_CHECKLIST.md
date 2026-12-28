@@ -22,12 +22,13 @@ Status per 22 Desember 2026. Centang item setelah benar-benar dijalankan.
 
 ## 2. Supabase
 
-Status project live per 22 Desember 2026: seluruh migrasi wajib sudah
+Status project live per 22 Desember 2026: seluruh migrasi wajib saat itu sudah
 diterapkan, termasuk `organizer_reporting.sql` (RPC `organizer_transactions()`
-mengembalikan HTTP 200) dan `organizer_single_event.sql` sebagai migrasi
-terakhir (batas satu event per organizer aktif). Daftar di bawah adalah urutan
-yang sudah diterapkan di project live dan dipakai ulang untuk database baru;
-detail ada di `supabase/RUN_ORDER.md`.
+mengembalikan HTTP 200) dan `organizer_single_event.sql` (batas satu event per
+organizer aktif). Per 28 Desember 2026 ada migrasi baru
+`organizer_password_guard.sql` yang wajib dijalankan manual. Daftar di bawah
+adalah urutan yang dipakai ulang untuk database baru; detail ada di
+`supabase/RUN_ORDER.md`.
 
 - [x] `schema.sql`
 - [x] `p2_event_content.sql`
@@ -43,8 +44,22 @@ detail ada di `supabase/RUN_ORDER.md`.
 - [x] `security_hardening.sql` — versi final RPC/RLS/pembayaran
 - [x] `organizer_reporting.sql` — RPC `organizer_transactions()` untuk layar
       Peserta dan Laporan organizer
-- [x] `organizer_single_event.sql` — **terakhir**; batas satu event per
-      organizer (unique index + trigger + grant hapus event tanpa tiket)
+- [x] `organizer_single_event.sql` — batas satu event per organizer
+      (unique index + trigger + grant hapus event tanpa tiket)
+- [ ] `organizer_password_guard.sql` — **terakhir**; trigger `auth.users`
+      menolak perubahan password organizer/admin (jalankan manual di SQL
+      Editor project live)
+- [ ] Redirect URL reset password di Authentication → URL Configuration:
+      `eventkuy://reset-password` + `https://acumalaka-ngod.github.io/-EventKuy-app/`
+      + URL dev (lihat `RUN_ORDER.md`)
+- [ ] Deploy web ke GitHub Pages via `.github/workflows/deploy-web.yml`
+      (isi secrets `SUPABASE_URL`/`SUPABASE_ANON_KEY`, ubah Settings → Pages →
+      Source ke **GitHub Actions**), lalu verifikasi
+      `https://acumalaka-ngod.github.io/-EventKuy-app/` HTTP 200
+- [ ] Custom SMTP Auth (Brevo) aktif agar reset password terkirim ke semua
+      pengguna (lihat README bagian Lupa Password)
+- [ ] Uji email reset password nyata: pengguna biasa berhasil reset, akun
+      organizer/admin ditolak
 - [ ] Verifikasi read-only pasca-migrasi `organizer_single_event.sql`:
       probe `DELETE` id yang tidak ada = 204 (bukan 403) dan index
       `events_one_per_organizer_idx` ada — catat hasilnya di sini.
@@ -72,6 +87,8 @@ Jangan jalankan: `storage.sql`, `account_deletion.sql`,
 ## 4. Keamanan aplikasi
 
 - [x] Password minimal 8 karakter + huruf besar/kecil/angka/simbol
+- [x] Reset password hanya untuk akun `pengguna`; organizer/admin tidak bisa
+      ganti/reset password (UI + provider + trigger database)
 - [x] `googleWebClientId` tidak lagi punya default di source
 - [x] Mock API tidak diimpor di kode produksi
 - [x] Rate limit lokal login/register/reset password

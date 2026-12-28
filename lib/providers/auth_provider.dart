@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/attempt_limiter.dart';
 import '../core/config.dart';
 import '../core/errors.dart';
+import '../core/password_reset.dart';
 import '../core/phone.dart';
 import '../models/user.dart';
 import '../services/google_auth_service.dart';
@@ -11,11 +14,81 @@ import '../services/push_messaging_service.dart';
 
 /// Auth Supabase (email + password) dengan profil dari tabel `profiles`.
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({AppUser? initialUser}) : _user = initialUser;
+  AuthProvider({AppUser? initialUser}) : _user = initialUser {
+    _listenAuthEvents();
+  }
 
   AppUser? _user;
   AppUser? get user => _user;
   bool get isLoggedIn => _user != null;
+
+  StreamSubscription<AuthState>? _authSubscription;
+  bool _isPasswordRecovery = false;
+  AppUser? _recoveryUser;
+  bool _preserveRecoveryOnSignOut = false;
+
+  /// Apakah pengguna sedang berada di alur reset password dari tautan email.
+  bool get isPasswordRecovery => _isPasswordRecovery;
+
+  /// Profil pengguna yang sedang mereset password (null saat masih dimuat).
+  AppUser? get recoveryUser => _recoveryUser;
+
+  void _listenAuthEvents() {
+    if (!AppConfig.hasSupabaseConfig) return;
+    try {
+      _authSubscription = _client.auth.onAuthStateChange.listen(
+        _onAuthStateChanged,
+        onError: (_) {},
+      );
+    } catch (_) {
+      // Supabase belum diinisialisasi (mis. dalam widget test).
+    }
+  }
+
+  void _onAuthStateChanged(AuthState state) {
+    if (state.event == AuthChangeEvent.passwordRecovery) {
+      unawaited(_beginPasswordRecovery(state.session));
+    } else if (state.event == AuthChangeEvent.signedOut) {
+      if (!_preserveRecoveryOnSignOut && _isPasswordRecovery) {
+        _isPasswordRecovery = false;
+        _recoveryUser = null;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _beginPasswordRecovery(Session? session) async {
+    _isPasswordRecovery = true;
+    _recoveryUser = null;
+    notifyListeners();
+
+    final authUser = session?.user ?? _client.auth.currentUser;
+    if (authUser == null) return;
+    await _resolveRecoveryUser(authUser);
+  }
+
+  Future<void> _resolveRecoveryUser(User user) async {
+    final appUser = await _toAppUser(user);
+    if (!_isPasswordRecovery) return;
+    _recoveryUser = appUser;
+
+    if (appUser.isOrganizer) {
+      // Sesi recovery organizer tidak boleh tetap aktif setelah diketahuinya
+      // peran akun. Layar tetap menampilkan pesan pemblokiran.
+      _preserveRecoveryOnSignOut = true;
+      try {
+        await _client.auth.signOut();
+      } catch (_) {}
+      _preserveRecoveryOnSignOut = false;
+    }
+    if (!_isPasswordRecovery) return;
+    notifyListeners();
+  }
+
+  /// Deteksi sesi recovery dari klaim `amr` di access token, mis. setelah
+  /// halaman web di-refresh sebelum password sempat diganti.
+  bool _isRecoverySession(Session? session) =>
+      PasswordResetLink.isRecoveryToken(session?.accessToken);
 
   /// Batas percobaan login per email. Kunci `*` dipakai untuk membatasi
   /// seluruh perangkat agar satu HP tidak bisa mencoba banyak akun sekaligus.
@@ -80,7 +153,7 @@ class AuthProvider extends ChangeNotifier {
         phone = normalizePhone(profilePhone);
       }
     } catch (_) {
-      // Profil belum terbaca ΓÇö pakai metadata auth sebagai fallback.
+      // Profil belum terbaca — pakai metadata auth sebagai fallback.
     }
 
     if (avatarUrl == null) {
@@ -108,6 +181,12 @@ class AuthProvider extends ChangeNotifier {
     try {
       final user = _client.auth.currentUser;
       if (user == null) return false;
+      if (_isPasswordRecovery ||
+          _isRecoverySession(_client.auth.currentSession)) {
+        _isPasswordRecovery = true;
+        if (_recoveryUser == null) await _resolveRecoveryUser(user);
+        return false;
+      }
       _user = await _toAppUser(user);
       notifyListeners();
       return true;
@@ -126,8 +205,8 @@ class AuthProvider extends ChangeNotifier {
 
   Future<String?> login(String email, String password) async {
     final key = _emailKey(email);
-    final wait = _loginLimiter.retryAfter(key) ??
-        _loginLimiter.retryAfter(_deviceKey);
+    final wait =
+        _loginLimiter.retryAfter(key) ?? _loginLimiter.retryAfter(_deviceKey);
     if (wait != null) return _tooManyAttempts(wait);
 
     try {
@@ -245,6 +324,9 @@ class AuthProvider extends ChangeNotifier {
     required String currentPassword,
     required String newPassword,
   }) async {
+    if (_user?.isOrganizer == true || _recoveryUser?.isOrganizer == true) {
+      return organizerPasswordLockedMessage;
+    }
     if (newPassword.length < 8) {
       return 'Password baru minimal 8 karakter.';
     }
@@ -273,8 +355,59 @@ class AuthProvider extends ChangeNotifier {
       await _client.auth.updateUser(UserAttributes(password: newPassword));
       return null;
     } catch (error) {
-      return friendlyError(error);
+      return _passwordUpdateError(error);
     }
+  }
+
+  String _passwordUpdateError(Object error) {
+    if (error.toString().contains('ORGANIZER_PASSWORD_LOCKED')) {
+      return organizerPasswordLockedMessage;
+    }
+    return friendlyError(error);
+  }
+
+  /// Selesaikan reset password dari tautan email. Hanya untuk akun pengguna
+  /// biasa; organizer/admin ditolak di klien dan oleh trigger database.
+  Future<String?> completePasswordReset(String newPassword) async {
+    if (!_isPasswordRecovery) {
+      return 'Tautan reset password tidak valid atau sudah kedaluwarsa.';
+    }
+    final recovery = _recoveryUser;
+    if (recovery == null) {
+      return 'Sesi reset password belum siap. Coba lagi sebentar.';
+    }
+    if (recovery.isOrganizer) return organizerPasswordLockedMessage;
+    if (newPassword.length < 8) {
+      return 'Password baru minimal 8 karakter.';
+    }
+
+    try {
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
+    } catch (error) {
+      return _passwordUpdateError(error);
+    }
+    await _endPasswordRecovery();
+    return null;
+  }
+
+  /// Batalkan alur reset password dan bersihkan sesi recovery.
+  Future<void> cancelPasswordRecovery() async {
+    if (!_isPasswordRecovery && _recoveryUser == null) return;
+    await _endPasswordRecovery();
+  }
+
+  Future<void> _endPasswordRecovery() async {
+    _isPasswordRecovery = false;
+    _recoveryUser = null;
+    _preserveRecoveryOnSignOut = true;
+    try {
+      await _client.auth.signOut();
+    } catch (_) {
+      // Sesi mungkin sudah tidak ada; state lokal tetap dibersihkan.
+    }
+    _preserveRecoveryOnSignOut = false;
+    _user = null;
+    notifyListeners();
   }
 
   Future<void> _refreshUser() async {
@@ -298,7 +431,10 @@ class AuthProvider extends ChangeNotifier {
     }
 
     try {
-      await _client.auth.resetPasswordForEmail(trimmed);
+      await _client.auth.resetPasswordForEmail(
+        trimmed,
+        redirectTo: PasswordResetLink.redirectUri(),
+      );
       // Catat pengiriman berhasil supaya tombol tidak bisa ditekan berulang.
       _resetLimiter.recordFailure(key);
       return null;
@@ -337,5 +473,11 @@ class AuthProvider extends ChangeNotifier {
     await GoogleAuthService.instance.signOut();
     _user = null;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 }

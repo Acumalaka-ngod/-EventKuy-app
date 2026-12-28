@@ -35,6 +35,17 @@ class _CanceledGoogleAuth extends AuthProvider {
   Future<String?> signInWithGoogle() async => null;
 }
 
+class _RecordingResetAuth extends AuthProvider {
+  String? requestedEmail;
+  String? result;
+
+  @override
+  Future<String?> resetPassword(String email) async {
+    requestedEmail = email;
+    return result;
+  }
+}
+
 Widget _app({required Widget child, AuthProvider? auth}) {
   final api = MockApiService();
   return MultiProvider(
@@ -136,6 +147,39 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(FormErrorBanner), findsNothing);
+    });
+
+    testWidgets(
+      'Lupa Password mengirim email ter-trim dan menampilkan sukses',
+      (tester) async {
+        final auth = _RecordingResetAuth();
+        await _pumpLogin(tester, auth: auth);
+        await tester.enterText(
+          find.byType(TextFormField).at(0),
+          '  siti@example.com  ',
+        );
+
+        await tester.tap(find.widgetWithText(TextButton, 'Lupa Password?'));
+        await tester.pumpAndSettle();
+
+        expect(auth.requestedEmail, 'siti@example.com');
+        expect(
+          find.text('Tautan reset password telah dikirim ke email kamu.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('Lupa Password tanpa email ditolak inline', (tester) async {
+      final auth = _RecordingResetAuth();
+      await _pumpLogin(tester, auth: auth);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Lupa Password?'));
+      await tester.pumpAndSettle();
+
+      expect(auth.requestedEmail, isNull);
+      expect(find.text('Email wajib diisi.'), findsOneWidget);
+      expect(find.byType(FormErrorBanner), findsOneWidget);
     });
 
     testWidgets('checkbox, link, autofill, dan toggle password sesuai', (

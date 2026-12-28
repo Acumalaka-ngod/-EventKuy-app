@@ -32,8 +32,10 @@ Row Level Security, dan RPC). Pembayaran Midtrans masih disimulasikan di RPC
        voucher single-use, dan aturan pembayaran.
    12. `supabase/organizer_reporting.sql` — RPC `organizer_transactions()`
        untuk layar Peserta dan Laporan organizer.
-   13. `supabase/organizer_single_event.sql` — **terakhir**; batas satu event
-       per organizer (unique index, trigger, grant hapus event).
+   13. `supabase/organizer_single_event.sql` — batas satu event per organizer
+       (unique index, trigger, grant hapus event).
+   14. `supabase/organizer_password_guard.sql` — **terakhir**; trigger
+       `auth.users` yang menolak perubahan password akun organizer/admin.
 
    File lama `storage.sql`, `account_deletion.sql`, `voucher_single_use.sql`,
    dan `organizer_events.sql` sudah digantikan oleh `security_hardening.sql`.
@@ -97,6 +99,41 @@ tanggal event (zona `Asia/Jakarta`). Voucher demo: `EVENTKUY` dan `DISKON10`
 (diskon Rp 25.000). Sesuai Syarat & Ketentuan, setiap kode voucher hanya bisa
 dipakai **sekali secara global**; kuotanya selalu 1.
 
+### Lupa Password
+
+Reset password hanya untuk akun `pengguna`:
+
+- Dari halaman masuk, pilih **Lupa Password?**, isi email, lalu buka tautan
+  reset dari email. Native (Android/iOS) kembali lewat
+  `eventkuy://reset-password`; web kembali ke origin + path aplikasi saat ini.
+- Isi **Redirect URLs** di Dashboard → Authentication → URL Configuration:
+  `eventkuy://reset-password`, URL web produksi
+  `https://acumalaka-ngod.github.io/-EventKuy-app/` (harus sudah di-deploy
+  lewat workflow GitHub Pages), dan untuk development
+  `http://localhost:*/*` / `http://127.0.0.1:*/*`.
+- Template email **Reset Password** harus memakai `{{ .ConfirmationURL }}`
+  (default Supabase) agar `redirect_to` dari aplikasi diteruskan.
+- Custom SMTP (mis. Brevo) diatur di Dashboard → Authentication → SMTP
+  Settings agar email reset bisa dikirim ke semua pengguna, bukan hanya
+  anggota tim project.
+
+Akun organizer/admin **tidak dapat** mengganti atau mereset password dari
+aplikasi: menu **Ganti Password** disembunyikan, tautan reset menampilkan pesan
+blokir, dan trigger `organizer_password_guard.sql` menolak perubahan
+`auth.users.encrypted_password` untuk role `organizer`/`admin` (termasuk bila
+endpoint Auth dipanggil langsung). Untuk provisioning, project admin dapat
+mengubah password akun tersebut dari SQL Editor dengan penanda sementara:
+
+```sql
+begin;
+set local eventkuy.allow_organizer_password_change = 'on';
+update auth.users
+set encrypted_password = crypt('<PASSWORD_BARU>', gen_salt('bf')),
+    updated_at = now()
+where email = '<EMAIL_ORGANIZER>';
+commit;
+```
+
 ### Mode pembayaran
 
 `security_hardening.sql` membuat tabel `app_settings` dengan
@@ -142,6 +179,30 @@ MIME type JPEG/PNG/WebP, dan policy upload yang mewajibkan folder
 `<user_id>/`. `supabase/storage.sql` lama sudah deprecated. Detail lengkap ada
 di [`assets/images/events/README.md`](assets/images/events/README.md).
 
+## Deploy web (GitHub Pages)
+
+URL web produksi: `https://acumalaka-ngod.github.io/-EventKuy-app/`.
+
+Workflow `.github/workflows/deploy-web.yml` menjalankan `flutter analyze`,
+`flutter test`, lalu build web dengan `--base-href "/-EventKuy-app/"` dan
+men-deploy ke GitHub Pages setiap push ke `main` (atau manual dari tab
+Actions). Halaman `privacy-policy.html` dan `delete-account.html` ikut
+disalin dari `docs/` agar URL lama tetap hidup.
+
+Setup sekali di GitHub:
+
+1. **Settings → Secrets and variables → Actions → New repository secret**:
+   `SUPABASE_URL`, `SUPABASE_ANON_KEY`; opsional `GOOGLE_WEB_CLIENT_ID` dan
+   `FIREBASE_*` (API key, APP ID, messaging sender ID, project ID, storage
+   bucket).
+2. **Settings → Pages → Build and deployment → Source**: pilih
+   **GitHub Actions** (bukan "Deploy from a branch" / folder `docs`).
+3. Push ke `main` atau jalankan workflow **Deploy Web to GitHub Pages** dari
+   tab Actions.
+
+Sebelumnya GitHub Pages menyajikan folder `docs/` saja, sehingga root URL
+menghasilkan 404 karena tidak ada `index.html` di sana.
+
 ## Verifikasi
 
 ```bash
@@ -178,7 +239,7 @@ dan [`supabase/RUN_ORDER.md`](supabase/RUN_ORDER.md) untuk urutan migrasi SQL.
 
 ## Struktur
 
-- `supabase/` — `schema.sql` (fondasi tabel/RLS/trigger), `seed.sql` (event + voucher), `security_hardening.sql` (migrasi final: RPC, grant kolom, RLS, storage, aturan bisnis), `organizer_reporting.sql` (RPC laporan organizer), dan `organizer_single_event.sql` (batas satu event per organizer). Urutan migrasi ada di `supabase/RUN_ORDER.md`.
+- `supabase/` - `schema.sql` (fondasi tabel/RLS/trigger), `seed.sql` (event + voucher), `security_hardening.sql` (migrasi final: RPC, grant kolom, RLS, storage, aturan bisnis), `organizer_reporting.sql` (RPC laporan organizer), `organizer_single_event.sql` (batas satu event per organizer), dan `organizer_password_guard.sql` (proteksi password organizer/admin). Urutan migrasi ada di `supabase/RUN_ORDER.md`.
 - `assets/images/events/` — tempat menaruh foto/poster event milikmu.
 - `lib/core/` — tema (`theme.dart`), breakpoint (`responsive.dart`), konfigurasi (`config.dart`), error (`errors.dart`).
 - `lib/services/` — kontrak `EventKuyApi`, implementasi `SupabaseApi`, `TicketPdfService`, dan `MockApiService` untuk test.

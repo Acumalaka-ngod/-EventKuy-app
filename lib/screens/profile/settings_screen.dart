@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/app_logo.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
@@ -40,6 +42,7 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isOrganizer = context.watch<AuthProvider>().user?.isOrganizer == true;
     return Scaffold(
       backgroundColor: AppTheme.canvas,
       appBar: AppBar(title: const Text('Pengaturan')),
@@ -58,12 +61,15 @@ class SettingsScreen extends StatelessWidget {
                     subtitle: 'Ubah nama dan foto profil',
                     onTap: () => _open(context, const EditProfileScreen()),
                   ),
-                  _SettingsTile(
-                    icon: Icons.lock_rounded,
-                    title: 'Ganti Password',
-                    subtitle: 'Perbarui kata sandi akun',
-                    onTap: () => _open(context, const ChangePasswordScreen()),
-                  ),
+                  // Akun organizer/admin dikelola di luar aplikasi; menu ganti
+                  // password tidak ditampilkan untuk peran tersebut.
+                  if (!isOrganizer)
+                    _SettingsTile(
+                      icon: Icons.lock_rounded,
+                      title: 'Ganti Password',
+                      subtitle: 'Perbarui kata sandi akun',
+                      onTap: () => _open(context, const ChangePasswordScreen()),
+                    ),
                 ]),
                 const SizedBox(height: 24),
                 _sectionTitle('BANTUAN'),
@@ -118,8 +124,7 @@ class SettingsScreen extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              const Divider(height: 1, indent: 64, endIndent: 20),
+            if (i > 0) const Divider(height: 1, indent: 64, endIndent: 20),
             children[i],
           ],
         ],
@@ -174,10 +179,7 @@ class _SettingsTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.muted,
-                    ),
+                    style: const TextStyle(fontSize: 12, color: AppTheme.muted),
                   ),
                 ],
               ),

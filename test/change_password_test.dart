@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:eventkuy/core/password_reset.dart';
 import 'package:eventkuy/core/theme.dart';
+import 'package:eventkuy/models/user.dart';
 import 'package:eventkuy/providers/auth_provider.dart';
 import 'package:eventkuy/screens/profile/change_password_screen.dart';
 
@@ -57,6 +59,22 @@ Future<void> _submit(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('organizer melihat pesan blokir, bukan form password', (
+    tester,
+  ) async {
+    const organizer = AppUser(
+      id: 'u-organizer',
+      name: 'Organizer Demo',
+      email: 'organizer@example.com',
+      role: 'organizer',
+    );
+    await tester.pumpWidget(_app(AuthProvider(initialUser: organizer)));
+
+    expect(find.text(organizerPasswordLockedMessage), findsOneWidget);
+    expect(find.byKey(const ValueKey('current-password')), findsNothing);
+    expect(find.byKey(const ValueKey('change-password-submit')), findsNothing);
+  });
+
   testWidgets('password saat ini kosong ditolak', (tester) async {
     final auth = _FakeAuthProvider();
     await tester.pumpWidget(_app(auth));

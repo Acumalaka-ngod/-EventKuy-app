@@ -20,6 +20,7 @@ import 'screens/splash/splash_screen.dart';
 import 'services/crash_reporting_service.dart';
 import 'services/push_messaging_service.dart';
 import 'widgets/deep_link_host.dart';
+import 'widgets/password_recovery_host.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -64,8 +65,15 @@ Future<bool> _initializeFirebase() async {
   }
 }
 
-class EventKuyApp extends StatelessWidget {
+class EventKuyApp extends StatefulWidget {
   const EventKuyApp({super.key});
+
+  @override
+  State<EventKuyApp> createState() => _EventKuyAppState();
+}
+
+class _EventKuyAppState extends State<EventKuyApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   Widget build(BuildContext context) {
@@ -78,21 +86,25 @@ class EventKuyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => DeepLinkProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()),
       ],
-      child: DeepLinkHost(
-        child: MaterialApp(
-          title: AppConfig.appName,
-          theme: AppTheme.light(),
-          debugShowCheckedModeBanner: false,
-          locale: const Locale('id', 'ID'),
-          supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: AppConfig.hasSupabaseConfig
-              ? const SplashScreen()
-              : const SetupRequiredScreen(),
+      child: PasswordRecoveryHost(
+        navigatorKey: _navigatorKey,
+        child: DeepLinkHost(
+          child: MaterialApp(
+            navigatorKey: _navigatorKey,
+            title: AppConfig.appName,
+            theme: AppTheme.light(),
+            debugShowCheckedModeBanner: false,
+            locale: const Locale('id', 'ID'),
+            supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: AppConfig.hasSupabaseConfig
+                ? const SplashScreen()
+                : const SetupRequiredScreen(),
+          ),
         ),
       ),
     );

@@ -71,6 +71,11 @@ class _SplashScreenState extends State<SplashScreen>
     await auth.tryAutoLogin();
     if (!mounted) return;
 
+    // Tautan reset password membawa sesi recovery. PasswordRecoveryHost yang
+    // mengarahkan ke layar reset; splash berhenti agar tidak mendorong rute
+    // kedua di atasnya.
+    if (auth.isPasswordRecovery) return;
+
     if (auth.isLoggedIn) {
       await PushMessagingService.instance.syncToken();
       if (!mounted) return;
@@ -86,6 +91,10 @@ class _SplashScreenState extends State<SplashScreen>
       if (!mounted) return;
     }
 
+    _goNext(auth);
+  }
+
+  void _goNext(AuthProvider auth) {
     Navigator.pushReplacement(
       context,
       PageRouteBuilder(

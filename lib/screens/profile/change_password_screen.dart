@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/password_reset.dart';
 import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/custom_button.dart';
@@ -120,6 +121,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isOrganizer = context.watch<AuthProvider>().user?.isOrganizer == true;
     return Scaffold(
       backgroundColor: AppTheme.canvas,
       appBar: AppBar(title: const Text('Ganti Password')),
@@ -127,124 +129,155 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-              children: [
-                const SizedBox(height: 8),
-                Center(
-                  child: Container(
-                    width: 64,
-                    height: 64,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppTheme.violetSoft,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Icon(
-                      Icons.lock_rounded,
-                      color: AppTheme.violet,
-                      size: 28,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Amankan akunmu',
-                  style: AppTheme.h2.copyWith(fontSize: 24),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Masukkan password saat ini untuk memastikan perubahan '
-                  'dilakukan oleh pemilik akun.',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    height: 1.6,
-                    color: AppTheme.muted,
-                  ),
-                ),
-                const SizedBox(height: 28),
-                _passwordField(
-                  fieldKey: const ValueKey('current-password'),
-                  controller: _currentController,
-                  focusNode: _currentFocus,
-                  label: 'Password Saat Ini',
-                  hint: 'Masukkan password lama',
-                  obscure: _obscureCurrent,
-                  errorText: _currentError,
-                  onChanged: (_) {
-                    if (_currentError != null || _formError != null) {
-                      setState(() {
-                        _currentError = null;
-                        _formError = null;
-                      });
-                    }
-                  },
-                  onToggle: () =>
-                      setState(() => _obscureCurrent = !_obscureCurrent),
-                ),
-                const SizedBox(height: 16),
-                _passwordField(
-                  fieldKey: const ValueKey('new-password'),
-                  controller: _newController,
-                  focusNode: _newFocus,
-                  label: 'Password Baru',
-                  hint: 'Minimal 8 karakter',
-                  obscure: _obscureNew,
-                  errorText: _newError,
-                  onChanged: (_) {
-                    if (_newError != null || _formError != null) {
-                      setState(() {
-                        _newError = null;
-                        _formError = null;
-                      });
-                    }
-                  },
-                  onToggle: () => setState(() => _obscureNew = !_obscureNew),
-                ),
-                const SizedBox(height: 16),
-                _passwordField(
-                  fieldKey: const ValueKey('confirm-password'),
-                  controller: _confirmController,
-                  focusNode: _confirmFocus,
-                  label: 'Konfirmasi Password Baru',
-                  hint: 'Ulangi password baru',
-                  obscure: _obscureConfirm,
-                  errorText: _confirmError,
-                  onChanged: (_) {
-                    if (_confirmError != null || _formError != null) {
-                      setState(() {
-                        _confirmError = null;
-                        _formError = null;
-                      });
-                    }
-                  },
-                  onToggle: () =>
-                      setState(() => _obscureConfirm = !_obscureConfirm),
-                ),
-                if (_formError != null) ...[
-                  const SizedBox(height: 16),
-                  FormErrorBanner(message: _formError!),
-                ],
-                const SizedBox(height: 28),
-                CustomButton(
-                  key: const ValueKey('change-password-submit'),
-                  label: 'Simpan Password Baru',
-                  icon: Icons.check_rounded,
-                  loading: _saving,
-                  onPressed: _saving ? null : _submit,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Setelah password berubah, gunakan password baru saat login '
-                  'berikutnya.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: AppTheme.muted),
-                ),
-              ],
-            ),
+            child: isOrganizer ? _blockedView() : _formView(),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _blockedView() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+      children: [
+        Center(
+          child: Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppTheme.violetSoft,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Icon(
+              Icons.lock_person_rounded,
+              color: AppTheme.violet,
+              size: 28,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Ganti Password Tidak Tersedia',
+          textAlign: TextAlign.center,
+          style: AppTheme.h2.copyWith(fontSize: 22),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          organizerPasswordLockedMessage,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13.5, height: 1.6, color: AppTheme.muted),
+        ),
+      ],
+    );
+  }
+
+  Widget _formView() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      children: [
+        const SizedBox(height: 8),
+        Center(
+          child: Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppTheme.violetSoft,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Icon(
+              Icons.lock_rounded,
+              color: AppTheme.violet,
+              size: 28,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text('Amankan akunmu', style: AppTheme.h2.copyWith(fontSize: 24)),
+        const SizedBox(height: 8),
+        const Text(
+          'Masukkan password saat ini untuk memastikan perubahan '
+          'dilakukan oleh pemilik akun.',
+          style: TextStyle(fontSize: 13.5, height: 1.6, color: AppTheme.muted),
+        ),
+        const SizedBox(height: 28),
+        _passwordField(
+          fieldKey: const ValueKey('current-password'),
+          controller: _currentController,
+          focusNode: _currentFocus,
+          label: 'Password Saat Ini',
+          hint: 'Masukkan password lama',
+          obscure: _obscureCurrent,
+          errorText: _currentError,
+          onChanged: (_) {
+            if (_currentError != null || _formError != null) {
+              setState(() {
+                _currentError = null;
+                _formError = null;
+              });
+            }
+          },
+          onToggle: () => setState(() => _obscureCurrent = !_obscureCurrent),
+        ),
+        const SizedBox(height: 16),
+        _passwordField(
+          fieldKey: const ValueKey('new-password'),
+          controller: _newController,
+          focusNode: _newFocus,
+          label: 'Password Baru',
+          hint: 'Minimal 8 karakter',
+          obscure: _obscureNew,
+          errorText: _newError,
+          onChanged: (_) {
+            if (_newError != null || _formError != null) {
+              setState(() {
+                _newError = null;
+                _formError = null;
+              });
+            }
+          },
+          onToggle: () => setState(() => _obscureNew = !_obscureNew),
+        ),
+        const SizedBox(height: 16),
+        _passwordField(
+          fieldKey: const ValueKey('confirm-password'),
+          controller: _confirmController,
+          focusNode: _confirmFocus,
+          label: 'Konfirmasi Password Baru',
+          hint: 'Ulangi password baru',
+          obscure: _obscureConfirm,
+          errorText: _confirmError,
+          onChanged: (_) {
+            if (_confirmError != null || _formError != null) {
+              setState(() {
+                _confirmError = null;
+                _formError = null;
+              });
+            }
+          },
+          onToggle: () => setState(() => _obscureConfirm = !_obscureConfirm),
+        ),
+        if (_formError != null) ...[
+          const SizedBox(height: 16),
+          FormErrorBanner(message: _formError!),
+        ],
+        const SizedBox(height: 28),
+        CustomButton(
+          key: const ValueKey('change-password-submit'),
+          label: 'Simpan Password Baru',
+          icon: Icons.check_rounded,
+          loading: _saving,
+          onPressed: _saving ? null : _submit,
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Setelah password berubah, gunakan password baru saat login '
+          'berikutnya.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: AppTheme.muted),
+        ),
+      ],
     );
   }
 
