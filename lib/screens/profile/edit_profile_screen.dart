@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/phone.dart';
 import '../../core/theme.dart';
 import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
@@ -16,8 +17,8 @@ import '../../widgets/form_error_banner.dart';
 /// Pemilih gambar yang bisa diganti pada test.
 typedef AvatarImagePicker = Future<XFile?> Function(ImageSource source);
 
-/// Edit nama dan foto profil. Avatar diunggah ke Supabase Storage lebih dulu,
-/// lalu URL-nya disimpan ke `profiles.avatar_url`.
+/// Edit nama, nomor HP, dan foto profil. Avatar diunggah ke Supabase Storage
+/// lebih dulu, lalu URL-nya disimpan ke `profiles.avatar_url`.
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key, this.avatarService, this.pickImage});
 
@@ -33,27 +34,32 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _nameController;
+  late final TextEditingController _phoneController;
   final _nameFocus = FocusNode();
+  final _phoneFocus = FocusNode();
 
   Uint8List? _pickedBytes;
   String? _pickedExtension;
   String? _pickedContentType;
   String? _nameError;
+  String? _phoneError;
   String? _formError;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(
-      text: context.read<AuthProvider>().user?.name ?? '',
-    );
+    final user = context.read<AuthProvider>().user;
+    _nameController = TextEditingController(text: user?.name ?? '');
+    _phoneController = TextEditingController(text: user?.phone ?? '');
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _phoneController.dispose();
     _nameFocus.dispose();
+    _phoneFocus.dispose();
     super.dispose();
   }
 
@@ -153,18 +159,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final auth = context.read<AuthProvider>();
     final name = _nameController.text.trim();
     final nameError = _validateName(name);
+    final phone = normalizePhone(_phoneController.text);
+    final phoneError = validatePhone(phone, allowEmpty: true);
 
-    if (nameError != null) {
+    if (nameError != null || phoneError != null) {
       setState(() {
         _nameError = nameError;
+        _phoneError = phoneError;
         _formError = null;
       });
-      _nameFocus.requestFocus();
+      if (nameError != null) {
+        _nameFocus.requestFocus();
+      } else {
+        _phoneFocus.requestFocus();
+      }
       return;
     }
 
     setState(() {
       _nameError = null;
+      _phoneError = null;
       _formError = null;
       _saving = true;
     });
@@ -188,7 +202,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         );
       }
 
-      final error = await auth.updateProfile(name: name, avatarUrl: avatarUrl);
+      final error = await auth.updateProfile(
+        name: name,
+        avatarUrl: avatarUrl,
+        phone: phone,
+      );
 
       if (!mounted) return;
       if (error != null) {
@@ -284,6 +302,36 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         size: 20,
                       ),
                       errorText: _nameError,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const _FieldLabel(
+                  label: 'Nomor WhatsApp / HP',
+                  excludeSemantics: true,
+                ),
+                const SizedBox(height: 8),
+                Semantics(
+                  label: 'Nomor WhatsApp / HP',
+                  child: TextField(
+                    key: const ValueKey('edit-profile-phone'),
+                    controller: _phoneController,
+                    focusNode: _phoneFocus,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      if (_phoneError != null || _formError != null) {
+                        setState(() {
+                          _phoneError = null;
+                          _formError = null;
+                        });
+                      }
+                    },
+                    decoration: InputDecoration(
+                      hintText: '08xx xxxx xxxx',
+                      prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+                      errorText: _phoneError,
+                      helperText: 'Dipakai otomatis saat checkout tiket.',
                     ),
                   ),
                 ),

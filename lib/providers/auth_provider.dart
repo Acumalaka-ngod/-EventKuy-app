@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/attempt_limiter.dart';
 import '../core/config.dart';
 import '../core/errors.dart';
+import '../core/phone.dart';
 import '../models/user.dart';
 import '../services/google_auth_service.dart';
 import '../services/push_messaging_service.dart';
@@ -54,11 +55,12 @@ class AuthProvider extends ChangeNotifier {
     }
     var role = 'pengguna';
     String? avatarUrl;
+    String? phone;
 
     try {
       final profile = await _client
           .from('profiles')
-          .select('name, role, avatar_url')
+          .select('name, role, avatar_url, phone')
           .eq('id', user.id)
           .maybeSingle();
       final profileName = profile?['name'] as String?;
@@ -73,8 +75,12 @@ class AuthProvider extends ChangeNotifier {
       if (profileAvatar != null && profileAvatar.trim().isNotEmpty) {
         avatarUrl = profileAvatar.trim();
       }
+      final profilePhone = profile?['phone'] as String?;
+      if (profilePhone != null && profilePhone.trim().isNotEmpty) {
+        phone = normalizePhone(profilePhone);
+      }
     } catch (_) {
-      // Profil belum terbaca — pakai metadata auth sebagai fallback.
+      // Profil belum terbaca ΓÇö pakai metadata auth sebagai fallback.
     }
 
     if (avatarUrl == null) {
@@ -94,6 +100,7 @@ class AuthProvider extends ChangeNotifier {
       email: user.email ?? '',
       role: role,
       avatarUrl: avatarUrl,
+      phone: phone,
     );
   }
 
@@ -192,26 +199,37 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Simpan nama dan/atau avatar baru. `avatarUrl` null berarti tidak diubah.
+  /// Simpan nama, nomor HP, dan/atau avatar baru. Parameter null berarti
+  /// tidak diubah; string kosong pada `phone` menghapus nomor tersimpan.
   Future<String?> updateProfile({
     required String name,
     String? avatarUrl,
+    String? phone,
   }) async {
     final trimmed = name.trim();
     if (trimmed.length < 2) return 'Nama minimal 2 karakter.';
     if (trimmed.length > 60) return 'Nama maksimal 60 karakter.';
 
+    String? normalizedPhone;
+    if (phone != null) {
+      final phoneError = validatePhone(phone, allowEmpty: true);
+      if (phoneError != null) return phoneError;
+      normalizedPhone = normalizePhone(phone);
+    }
+
     try {
       final current = _client.auth.currentUser;
       if (current == null) return 'Sesi login tidak ditemukan.';
 
+      final updates = <String, dynamic>{
+        'name': trimmed,
+        if (avatarUrl != null && avatarUrl.isNotEmpty) 'avatar_url': avatarUrl,
+      };
+      if (normalizedPhone != null) updates['phone'] = normalizedPhone;
+
       await _client
           .from('profiles')
-          .update({
-            'name': trimmed,
-            if (avatarUrl != null && avatarUrl.isNotEmpty)
-              'avatar_url': avatarUrl,
-          })
+          .update(updates)
           .eq('id', current.id);
 
       await _client.auth.updateUser(UserAttributes(data: {'name': trimmed}));

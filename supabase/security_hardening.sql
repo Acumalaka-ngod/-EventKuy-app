@@ -1381,9 +1381,12 @@ using (
 -- 15. Profil: kunci kolom role (idempotent)
 -- ------------------------------------------------------------
 
+alter table public.profiles
+  add column if not exists phone text not null default '';
+
 revoke insert, delete, update on table public.profiles
   from anon, authenticated;
-grant update (name, avatar_url) on table public.profiles to authenticated;
+grant update (name, avatar_url, phone) on table public.profiles to authenticated;
 
 -- ------------------------------------------------------------
 -- Verifikasi cepat (jalankan manual):

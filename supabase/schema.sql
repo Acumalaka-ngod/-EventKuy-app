@@ -21,8 +21,13 @@ create table if not exists public.profiles (
   role text not null default 'pengguna'
     check (role in ('pengguna', 'organizer', 'admin')),
   avatar_url text,
+  phone text not null default '',
   created_at timestamptz not null default now()
 );
+
+-- Migrasi aditif: nomor HP profil (aman dijalankan berulang).
+alter table public.profiles
+  add column if not exists phone text not null default '';
 
 create table if not exists public.events (
   id uuid primary key default gen_random_uuid(),
@@ -263,10 +268,10 @@ create policy "vouchers_select_active" on public.vouchers
   for select to authenticated
   using (now() between active_from and active_to and quota > 0);
 
--- Profil: user hanya boleh mengubah nama/avatar. Perubahan role hanya
--- lewat SQL Editor / service role agar tidak bisa privilege escalation.
+-- Profil: user hanya boleh mengubah nama/avatar/nomor HP. Perubahan role
+-- hanya lewat SQL Editor / service role agar tidak bisa privilege escalation.
 revoke insert, delete, update on table public.profiles from authenticated;
-grant update (name, avatar_url) on table public.profiles to authenticated;
+grant update (name, avatar_url, phone) on table public.profiles to authenticated;
 
 -- ------------------------------------------------------------
 -- RPC checkout (simulasi pembayaran: langsung paid)

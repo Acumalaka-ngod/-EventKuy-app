@@ -19,15 +19,18 @@ class _FakeAuthProvider extends AuthProvider {
   int updateCalls = 0;
   String? savedName;
   String? savedAvatarUrl;
+  String? savedPhone;
 
   @override
   Future<String?> updateProfile({
     required String name,
     String? avatarUrl,
+    String? phone,
   }) async {
     updateCalls += 1;
     savedName = name;
     savedAvatarUrl = avatarUrl;
+    savedPhone = phone;
     return updateResult;
   }
 }
@@ -81,6 +84,12 @@ Future<void> _pickFromGallery(WidgetTester tester) async {
 
 void main() {
   const user = AppUser(id: 'u1', name: 'Siti Rahma', email: 'siti@example.com');
+  const userWithPhone = AppUser(
+    id: 'u1',
+    name: 'Siti Rahma',
+    email: 'siti@example.com',
+    phone: '081234567890',
+  );
 
   testWidgets('field nama terisi nama saat ini dan email read-only', (
     tester,
@@ -93,6 +102,88 @@ void main() {
     expect(field.controller?.text, 'Siti Rahma');
     expect(field.readOnly, isFalse);
     expect(find.text('siti@example.com'), findsOneWidget);
+  });
+
+  testWidgets('field nomor HP terisi nomor saat ini', (tester) async {
+    await _open(tester, _FakeAuthProvider(initialUser: userWithPhone));
+
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('edit-profile-phone')),
+    );
+    expect(field.controller?.text, '081234567890');
+    expect(field.readOnly, isFalse);
+  });
+
+  testWidgets('nomor HP tidak valid ditolak dan fokus ke field', (
+    tester,
+  ) async {
+    final auth = _FakeAuthProvider(initialUser: user);
+    await _open(tester, auth);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('edit-profile-phone')),
+      '0812',
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pump();
+
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('edit-profile-phone')),
+    );
+    expect(field.decoration?.errorText, 'Nomor HP tidak valid.');
+    expect(field.focusNode?.hasFocus, isTrue);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(auth.updateCalls, 0);
+  });
+
+  testWidgets('simpan sukses menormalkan nomor HP', (tester) async {
+    final auth = _FakeAuthProvider(initialUser: user);
+    await _open(tester, auth);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('edit-profile-phone')),
+      '0812-3456-7890',
+    );
+    await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+
+    expect(auth.updateCalls, 1);
+    expect(auth.savedName, 'Siti Rahma');
+    expect(auth.savedPhone, '081234567890');
+  });
+
+  testWidgets('nomor HP kosong boleh disimpan', (tester) async {
+    final auth = _FakeAuthProvider(initialUser: userWithPhone);
+    await _open(tester, auth);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('edit-profile-phone')),
+      '',
+    );
+    await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+
+    expect(auth.updateCalls, 1);
+    expect(auth.savedPhone, '');
+  });
+
+  testWidgets('field nomor HP punya label yang terbaca pembaca layar', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await _open(tester, _FakeAuthProvider(initialUser: userWithPhone));
+
+      final node = tester.getSemantics(
+        find.byKey(const ValueKey('edit-profile-phone')),
+      );
+      expect(node.label, contains('Nomor WhatsApp / HP'));
+      expect(node.getSemanticsData().flagsCollection.isTextField, isTrue);
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('nama kosong ditolak tanpa memanggil updateProfile', (

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/errors.dart';
+import '../../core/phone.dart';
 import '../../core/responsive.dart';
 import '../../core/theme.dart';
 import '../../models/checkout_result.dart';
@@ -38,7 +39,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   late final TextEditingController _name;
   late final TextEditingController _email;
-  final _phone = TextEditingController();
+  late final TextEditingController _phone;
   final _promoController = TextEditingController();
 
   String _method = 'GoPay';
@@ -52,7 +53,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final int _adminFee = 2500;
 
   static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-  static final _phonePattern = RegExp(r'^\+?[0-9]{9,15}$');
 
   /// Event terbaru dari [EventProvider]; fallback ke snapshot widget bila
   /// provider belum memuat event tersebut (mis. widget test terisolasi).
@@ -69,6 +69,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final user = context.read<AuthProvider>().user;
     _name = TextEditingController(text: user?.name ?? '');
     _email = TextEditingController(text: user?.email ?? '');
+    _phone = TextEditingController(text: normalizePhone(user?.phone));
   }
 
   @override
@@ -110,12 +111,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return null;
   }
 
-  String? _validatePhone(String? value) {
-    final phone = (value ?? '').replaceAll(RegExp(r'[\s\-().]'), '');
-    if (phone.isEmpty) return 'Nomor HP wajib diisi.';
-    if (!_phonePattern.hasMatch(phone)) return 'Nomor HP tidak valid.';
-    return null;
-  }
+  String? _validatePhone(String? value) => validatePhone(value);
 
   void _changeQty(int delta, Event event) {
     final max = event.available;
@@ -215,7 +211,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         paymentMethod: _method,
         buyerName: _name.text.trim(),
         buyerEmail: _email.text.trim(),
-        buyerPhone: _phone.text.replaceAll(RegExp(r'[\s\-().]'), ''),
+        buyerPhone: normalizePhone(_phone.text),
       );
 
       if (!mounted) return;

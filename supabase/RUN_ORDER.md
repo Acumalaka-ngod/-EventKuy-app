@@ -1,7 +1,7 @@
 # Urutan menjalankan migrasi Supabase
 
 Semua file di folder ini **idempotent** (aman dijalankan berulang), kecuali
-yang ditandai DEPRECATED. Jalankan lewat **Supabase Dashboard → SQL Editor**
+yang ditandai DEPRECATED. Jalankan lewat **Supabase Dashboard ΓåÆ SQL Editor**
 (satu file per Run), bukan lewat aplikasi.
 
 ## Urutan yang benar
@@ -20,28 +20,31 @@ yang ditandai DEPRECATED. Jalankan lewat **Supabase Dashboard → SQL Editor**
 | 10 | `seed.sql` | ya (demo) | Voucher `EVENTKUY`/`DISKON10` + 7 event demo |
 | 11 | `security_hardening.sql` | **ya** | Mode pembayaran, RLS ketat, voucher single-use global, `delete_account`, `confirm_payment`, `fail_payment`, `claim_device_token`, storage policy |
 | 12 | `organizer_reporting.sql` | **ya** | RPC `organizer_transactions()` + index `event_id` untuk layar Peserta dan Laporan organizer |
-| 13 | `organizer_single_event.sql` | **ya, terakhir** | Batas satu event per organizer: unique index `events_one_per_organizer_idx`, trigger `guard_event_write`, grant `DELETE` untuk `authenticated` (hapus event tanpa tiket) |
+| 13 | `organizer_single_event.sql` | **ya** | Batas satu event per organizer: unique index `events_one_per_organizer_idx`, trigger `guard_event_write`, grant `DELETE` untuk `authenticated` (hapus event tanpa tiket) |
+| 14 | `profile_phone.sql` | **ya, terakhir** | Kolom `phone` pada `profiles` + izin update nomor HP untuk pemilik |
 
 `organizer_reporting.sql` wajib dijalankan setelah `security_hardening.sql`.
-`organizer_single_event.sql` wajib dijalankan terakhir, setelah
+`organizer_single_event.sql` wajib dijalankan setelah
 `organizer_reporting.sql`; tanpa file ini organizer masih bisa membuat lebih
 dari satu event lewat REST dan tombol hapus event belum berizin.
+`profile_phone.sql` dijalankan terakhir setelah `organizer_single_event.sql`.
 
-Status project live per 22 Desember 2026: seluruh migrasi wajib sudah
+Status project live per 22 Desember 2026: seluruh migrasi wajib saat itu sudah
 diterapkan — `security_hardening.sql`, `organizer_reporting.sql` (RPC
 `organizer_transactions()` mengembalikan HTTP 200), dan
-`organizer_single_event.sql` sebagai migrasi terakhir (batas satu event per
-organizer aktif: index `events_one_per_organizer_idx`, trigger
-`guard_event_write`, grant `DELETE` untuk `authenticated`). Tidak ada migrasi
-manual yang tertunda. `push_webhook.sql` tetap opsional dan hanya perlu
-dijalankan bila webhook push otomatis dipakai.
+`organizer_single_event.sql` (batas satu event per organizer aktif: index
+`events_one_per_organizer_idx`, trigger `guard_event_write`, grant `DELETE`
+untuk `authenticated`). Migrasi baru `profile_phone.sql` (28 Desember 2026)
+**wajib dijalankan manual** di project live sebelum rilis berikutnya.
+`push_webhook.sql` tetap opsional dan hanya perlu dijalankan bila webhook push
+otomatis dipakai.
 
 ## Jangan dijalankan (sudah digantikan `security_hardening.sql`)
 
-- `storage.sql` — sengaja kosong; policy final ada di bagian 14 hardening.
-- `account_deletion.sql` — sengaja kosong; versi final ada di bagian 13.
-- `voucher_single_use.sql` — sengaja kosong; versi final ada di bagian 8.
-- `organizer_events.sql` — grant-nya diulang di `security_hardening.sql`.
+- `storage.sql` ΓÇö sengaja kosong; policy final ada di bagian 14 hardening.
+- `account_deletion.sql` ΓÇö sengaja kosong; versi final ada di bagian 13.
+- `voucher_single_use.sql` ΓÇö sengaja kosong; versi final ada di bagian 8.
+- `organizer_events.sql` ΓÇö grant-nya diulang di `security_hardening.sql`.
   Boleh dijalankan, tapi tidak perlu.
 
 ## Setelah semua dijalankan
@@ -87,7 +90,7 @@ select code, discount, quota, active_from, active_to from public.vouchers;
 ## Rate limit
 
 Rate limit login/register/reset password **wajib** diatur di
-**Dashboard → Authentication → Rate Limits** (server-side). Aplikasi juga
+**Dashboard ΓåÆ Authentication ΓåÆ Rate Limits** (server-side). Aplikasi juga
 punya pembatas lokal (`lib/core/attempt_limiter.dart`) untuk mencegah
 tombol ditekan berulang, tetapi itu bukan pengganti rate limit server.
 

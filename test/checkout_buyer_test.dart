@@ -6,6 +6,7 @@ import 'package:eventkuy/core/theme.dart';
 import 'package:eventkuy/models/checkout_result.dart';
 import 'package:eventkuy/models/event.dart';
 import 'package:eventkuy/models/transaction_record.dart';
+import 'package:eventkuy/models/user.dart';
 import 'package:eventkuy/providers/auth_provider.dart';
 import 'package:eventkuy/providers/event_provider.dart';
 import 'package:eventkuy/providers/ticket_provider.dart';
@@ -96,6 +97,48 @@ void main() {
       await tester.pump();
 
       await _fillValidBuyer(tester);
+      await tester.tap(find.textContaining('Bayar Sekarang'));
+      await tester.pumpAndSettle();
+
+      expect(provider.capturedBuyerName, 'Siti Rahma');
+      expect(provider.capturedBuyerEmail, 'siti@example.com');
+      expect(provider.capturedBuyerPhone, '081234567890');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('nomor HP dari profil terisi otomatis tanpa diketik ulang', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      const user = AppUser(
+        id: 'u1',
+        name: 'Siti Rahma',
+        email: 'siti@example.com',
+        phone: '081234567890',
+      );
+      final provider = _CapturingTicketProvider();
+      await tester.pumpWidget(
+        _app(
+          _event(),
+          auth: AuthProvider(initialUser: user),
+          tickets: provider,
+        ),
+      );
+      await tester.pump();
+
+      final fields = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .toList();
+      expect(fields.take(3).map((field) => field.controller?.text), [
+        'Siti Rahma',
+        'siti@example.com',
+        '081234567890',
+      ]);
+      expect(find.text('081234567890'), findsOneWidget);
+
       await tester.tap(find.textContaining('Bayar Sekarang'));
       await tester.pumpAndSettle();
 

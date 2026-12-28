@@ -5,6 +5,7 @@ class AppUser {
   final String email;
   final String role;
   final String? avatarUrl;
+  final String? phone;
 
   const AppUser({
     required this.id,
@@ -12,6 +13,7 @@ class AppUser {
     required this.email,
     this.role = 'pengguna',
     this.avatarUrl,
+    this.phone,
   });
 
   /// Apakah akun ini berperan organizer (atau admin).
@@ -24,6 +26,7 @@ class AppUser {
       email: json['email'] as String,
       role: (json['role'] as String?) ?? 'pengguna',
       avatarUrl: json['avatar_url'] as String?,
+      phone: (json['phone'] as String?)?.trim(),
     );
   }
 }
